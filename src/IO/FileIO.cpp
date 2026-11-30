@@ -79,7 +79,8 @@ namespace FileIO {
                         {"frameWindow", fw},
                         {"isPlayer2", act.isPlayer2},
                         {"isHold", act.isHold},
-                        {"button", act.button}
+                        {"button", act.button},
+                        {"isWindowEmpty", act.isWindowEmpty}
                         }));
                 }
                 else {
@@ -92,7 +93,8 @@ namespace FileIO {
                         {"frameWindow", w_main},
                         {"isPlayer2", act.isPlayer2},
                         {"isHold", act.isHold},
-                        {"button", act.button}
+                        {"button", act.button},
+                        {"isWindowEmpty", act.isWindowEmpty}
                         }));
 
                     for (int s = 1; s < k; ++s) {
@@ -103,7 +105,8 @@ namespace FileIO {
                             {"frameWindow", w_sub},
                             {"isPlayer2", act.isPlayer2},
                             {"isHold", act.isHold},
-                        {"button", act.button}
+                        {"button", act.button},
+                        {"isWindowEmpty", act.isWindowEmpty}
                             }));
                     }
                 }
@@ -134,7 +137,8 @@ namespace FileIO {
                 double frameWindow = act.frameWindow;
                 uint8_t flags = (act.shouldDraw ? 1 : 0)
                     | (act.isPlayer2 ? 2 : 0)
-                    | (act.isHold ? 4 : 0);
+                    | (act.isHold ? 4 : 0)
+                    | (act.isWindowEmpty ? 8 : 0);
                 int32_t ifCount = act.ifCount;
                 int32_t button = act.button;
 
@@ -212,6 +216,7 @@ namespace FileIO {
                         (flags & 4) != 0
                         });
                     newActions.back().button = std::clamp(button, 1, 3);
+                    newActions.back().isWindowEmpty = isV3 && (flags & 8) != 0;
                 }
             }
             else if (ext == ".json") {
@@ -231,6 +236,7 @@ namespace FileIO {
                             double timePos = item["timePosition"].asDouble().unwrapOr(0.0);
                             act.frame = static_cast<int>(std::floor(timePos));
                             act.button = std::clamp(item["button"].asInt().unwrapOr(1), 1, 3);
+                            act.isWindowEmpty = item["isWindowEmpty"].asBool().unwrapOr(false);
                             act.shouldDraw = true;
                             act.frameWindow = item["frameWindow"].asDouble().unwrapOr(1.0);
 

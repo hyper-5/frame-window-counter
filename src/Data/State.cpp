@@ -268,7 +268,8 @@ void doAutoSave(GJGameLevel* level) {
                 double frameWindow = act.frameWindow;
                 uint8_t flags = (act.shouldDraw ? 1 : 0)
                     | (act.isPlayer2 ? 2 : 0)
-                    | (act.isHold ? 4 : 0);
+                    | (act.isHold ? 4 : 0)
+                    | (act.isWindowEmpty ? 8 : 0);
                 int32_t ifCount = act.ifCount;
                 int32_t button = act.button;
 
