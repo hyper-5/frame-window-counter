@@ -78,7 +78,8 @@ namespace FileIO {
                         {"timePosition", act.frame},
                         {"frameWindow", fw},
                         {"isPlayer2", act.isPlayer2},
-                        {"isHold", act.isHold}
+                        {"isHold", act.isHold},
+                        {"button", act.button}
                         }));
                 }
                 else {
@@ -90,7 +91,8 @@ namespace FileIO {
                         {"timePosition", base_frame},
                         {"frameWindow", w_main},
                         {"isPlayer2", act.isPlayer2},
-                        {"isHold", act.isHold}
+                        {"isHold", act.isHold},
+                        {"button", act.button}
                         }));
 
                     for (int s = 1; s < k; ++s) {
@@ -100,7 +102,8 @@ namespace FileIO {
                             {"timePosition", sub_frame},
                             {"frameWindow", w_sub},
                             {"isPlayer2", act.isPlayer2},
-                            {"isHold", act.isHold}
+                            {"isHold", act.isHold},
+                        {"button", act.button}
                             }));
                     }
                 }
@@ -120,7 +123,7 @@ namespace FileIO {
             f << rootObject.dump(2);
         }
         else {
-            f.write("FWC2", 4);
+            f.write("FWC3", 4);
             double fps = g_macroFps;
             f.write(reinterpret_cast<const char*>(&fps), sizeof(double));
             uint32_t count = static_cast<uint32_t>(exportList.size());
@@ -133,11 +136,13 @@ namespace FileIO {
                     | (act.isPlayer2 ? 2 : 0)
                     | (act.isHold ? 4 : 0);
                 int32_t ifCount = act.ifCount;
+                int32_t button = act.button;
 
                 f.write(reinterpret_cast<const char*>(&frame), sizeof(int32_t));
                 f.write(reinterpret_cast<const char*>(&frameWindow), sizeof(double));
                 f.write(reinterpret_cast<const char*>(&flags), sizeof(uint8_t));
                 f.write(reinterpret_cast<const char*>(&ifCount), sizeof(int32_t));
+                f.write(reinterpret_cast<const char*>(&button), sizeof(int32_t));
             }
         }
         f.close();
@@ -166,7 +171,8 @@ namespace FileIO {
 
                 bool isLegacy = (magicStr == "FWCB");
                 bool isNew = (magicStr == "FWC2");
-                if (!isLegacy && !isNew) throw std::runtime_error("Invalid binary FWC file signature");
+                bool isV3 = (magicStr == "FWC3");
+                if (!isLegacy && !isNew && !isV3) throw std::runtime_error("Invalid binary FWC file signature");
 
                 f.read(reinterpret_cast<char*>(&parsedFps), sizeof(double));
                 updateFps = true;
@@ -178,6 +184,7 @@ namespace FileIO {
                     double frameWindow = 1.0;
                     uint8_t flags = 0;
                     int32_t ifCount = 1;
+                    int32_t button = 1;
 
                     f.read(reinterpret_cast<char*>(&frame), sizeof(int32_t));
                     if (isLegacy) {
@@ -194,6 +201,7 @@ namespace FileIO {
                         f.read(reinterpret_cast<char*>(&ifCount), sizeof(int32_t));
                         if (ifCount < 1) ifCount = 1;
                     }
+                    if (isV3) f.read(reinterpret_cast<char*>(&button), sizeof(int32_t));
 
                     newActions.push_back({
                         frame,
@@ -203,6 +211,7 @@ namespace FileIO {
                         ifCount,
                         (flags & 4) != 0
                         });
+                    newActions.back().button = std::clamp(button, 1, 3);
                 }
             }
             else if (ext == ".json") {
@@ -221,6 +230,7 @@ namespace FileIO {
                             FrameAction act;
                             double timePos = item["timePosition"].asDouble().unwrapOr(0.0);
                             act.frame = static_cast<int>(std::floor(timePos));
+                            act.button = std::clamp(item["button"].asInt().unwrapOr(1), 1, 3);
                             act.shouldDraw = true;
                             act.frameWindow = item["frameWindow"].asDouble().unwrapOr(1.0);
 
@@ -322,6 +332,7 @@ namespace FileIO {
                         1,
                         input.down
                         });
+                    newActions.back().button = std::clamp(static_cast<int>(input.button), 1, 3);
                 }
             }
             else if (ext == ".cml") {
