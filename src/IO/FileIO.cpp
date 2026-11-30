@@ -68,14 +68,14 @@ namespace FileIO {
             for (const auto& act : exportList) {
                 if (!act.shouldDraw) continue;
 
-                double base_frame = static_cast<double>(act.frame);
+                double base_frame = static_cast<double>(act.frame) + act.frameOffset;
                 int k = act.ifCount > 0 ? act.ifCount : 1;
                 double fw = (act.frameWindow <= 0.0) ? 1.0 : act.frameWindow;
 
                 if (k <= 1) {
                     arr.push_back(matjson::makeObject({
                         {"input", inputCounter++},
-                        {"timePosition", act.frame},
+                        {"timePosition", static_cast<double>(act.frame) + act.frameOffset},
                         {"frameWindow", fw},
                         {"isPlayer2", act.isPlayer2},
                         {"isHold", act.isHold},
@@ -126,7 +126,7 @@ namespace FileIO {
             f << rootObject.dump(2);
         }
         else {
-            f.write("FWC3", 4);
+            f.write("FWC4", 4);
             double fps = g_macroFps;
             f.write(reinterpret_cast<const char*>(&fps), sizeof(double));
             uint32_t count = static_cast<uint32_t>(exportList.size());
@@ -147,6 +147,7 @@ namespace FileIO {
                 f.write(reinterpret_cast<const char*>(&flags), sizeof(uint8_t));
                 f.write(reinterpret_cast<const char*>(&ifCount), sizeof(int32_t));
                 f.write(reinterpret_cast<const char*>(&button), sizeof(int32_t));
+                f.write(reinterpret_cast<const char*>(&act.frameOffset), sizeof(double));
             }
         }
         f.close();
@@ -176,7 +177,8 @@ namespace FileIO {
                 bool isLegacy = (magicStr == "FWCB");
                 bool isNew = (magicStr == "FWC2");
                 bool isV3 = (magicStr == "FWC3");
-                if (!isLegacy && !isNew && !isV3) throw std::runtime_error("Invalid binary FWC file signature");
+                bool isV4 = (magicStr == "FWC4");
+                if (!isLegacy && !isNew && !isV3 && !isV4) throw std::runtime_error("Invalid binary FWC file signature");
 
                 f.read(reinterpret_cast<char*>(&parsedFps), sizeof(double));
                 updateFps = true;
@@ -205,7 +207,7 @@ namespace FileIO {
                         f.read(reinterpret_cast<char*>(&ifCount), sizeof(int32_t));
                         if (ifCount < 1) ifCount = 1;
                     }
-                    if (isV3) f.read(reinterpret_cast<char*>(&button), sizeof(int32_t));
+                    if (isV3 || isV4) f.read(reinterpret_cast<char*>(&button), sizeof(int32_t));
 
                     newActions.push_back({
                         frame,
@@ -216,7 +218,8 @@ namespace FileIO {
                         (flags & 4) != 0
                         });
                     newActions.back().button = std::clamp(button, 1, 3);
-                    newActions.back().isWindowEmpty = isV3 && (flags & 8) != 0;
+                    if (isV4) f.read(reinterpret_cast<char*>(&newActions.back().frameOffset), sizeof(double));
+                    newActions.back().isWindowEmpty = (isV3 || isV4) && (flags & 8) != 0;
                 }
             }
             else if (ext == ".json") {
@@ -235,6 +238,7 @@ namespace FileIO {
                             FrameAction act;
                             double timePos = item["timePosition"].asDouble().unwrapOr(0.0);
                             act.frame = static_cast<int>(std::floor(timePos));
+                            act.frameOffset = timePos - static_cast<double>(act.frame);
                             act.button = std::clamp(item["button"].asInt().unwrapOr(1), 1, 3);
                             act.isWindowEmpty = item["isWindowEmpty"].asBool().unwrapOr(false);
                             act.shouldDraw = true;

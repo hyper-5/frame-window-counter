@@ -218,6 +218,10 @@ static void parse_v1_to_v6(CmlReader &cml, uint64_t version,
           : static_cast<int32_t>(frame);
 
       res.actions.push_back({ actual_frame, false, 1.0, isPlayer2, 1, isHold });
+      if (version >= 5 && version <= 6) {
+          res.actions.back().frameOffset =
+              static_cast<double>(frame % 1000000) / 1000000.0;
+      }
   }
 }
 
@@ -270,6 +274,9 @@ static void parse_v7(const std::vector<uint8_t> &decompressed,
     bool isPlayer2 = (flags & 0x02) != 0;
 
     res.actions.push_back({ frame, false, 1.0, isPlayer2, 1, isHold });
+    res.actions.back().frameOffset =
+        static_cast<double>(s % CML_V7_SUBTICK_SCALE) /
+        static_cast<double>(CML_V7_SUBTICK_SCALE);
   }
 }
 

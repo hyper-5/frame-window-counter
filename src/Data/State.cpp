@@ -258,7 +258,7 @@ void doAutoSave(GJGameLevel* level) {
                 return;
             }
 
-            f.write("FWC3", 4);
+            f.write("FWC4", 4);
             f.write(reinterpret_cast<const char*>(&fps), sizeof(double));
             uint32_t count = static_cast<uint32_t>(exportList.size());
             f.write(reinterpret_cast<const char*>(&count), sizeof(uint32_t));
@@ -278,6 +278,7 @@ void doAutoSave(GJGameLevel* level) {
                 f.write(reinterpret_cast<const char*>(&flags), sizeof(uint8_t));
                 f.write(reinterpret_cast<const char*>(&ifCount), sizeof(int32_t));
                 f.write(reinterpret_cast<const char*>(&button), sizeof(int32_t));
+                f.write(reinterpret_cast<const char*>(&act.frameOffset), sizeof(double));
             }
             f.close();
             geode::Loader::get()->queueInMainThread([]() {
