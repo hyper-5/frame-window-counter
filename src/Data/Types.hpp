@@ -188,6 +188,8 @@ struct FrameAction {
     int ifCount = 1;                                        // 动作自带的 I/F，普通点击为 1
     bool isHold = false;                                    // true = Hold , false = Release
     bool isWindowEmpty = false;
+    int button = 1; // GDR button id: 1 jump, 2 left, 3 right
+    double frameOffset = 0.0; // Exact fractional frame from replay formats with subframe timing
 
     bool operator==(const FrameAction& other) const = default;
 };
