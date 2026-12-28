@@ -258,7 +258,7 @@ void doAutoSave(GJGameLevel* level) {
                 return;
             }
 
-            f.write("FWC4", 4);
+            f.write("FWC3", 4);
             f.write(reinterpret_cast<const char*>(&fps), sizeof(double));
             uint32_t count = static_cast<uint32_t>(exportList.size());
             f.write(reinterpret_cast<const char*>(&count), sizeof(uint32_t));
