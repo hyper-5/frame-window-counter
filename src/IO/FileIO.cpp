@@ -239,7 +239,7 @@ namespace FileIO {
                             double timePos = item["timePosition"].asDouble().unwrapOr(0.0);
                             act.frame = static_cast<int>(std::floor(timePos));
                             act.frameOffset = timePos - static_cast<double>(act.frame);
-                            act.button = std::clamp(item["button"].asInt().unwrapOr(1), 1, 3);
+                            act.button = std::clamp<int>(item["button"].asInt().unwrapOr(1), 1, 3);
                             act.isWindowEmpty = item["isWindowEmpty"].asBool().unwrapOr(false);
                             act.shouldDraw = true;
                             act.frameWindow = item["frameWindow"].asDouble().unwrapOr(1.0);
