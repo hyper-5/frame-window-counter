@@ -97,7 +97,7 @@ void startGlobalRecalc() {
             int64_t currentInputNumber = 1;
 
             for (size_t i = 0; i < N; ++i) {
-                double base_frame = static_cast<double>(validActions[i].frame);
+                double base_frame = static_cast<double>(validActions[i].frame) + validActions[i].frameOffset;
                 double fw = validActions[i].frameWindow <= 0.0 ? 1.0 : validActions[i].frameWindow;
                 int k = validActions[i].ifCount > 0 ? validActions[i].ifCount : 1;
 
