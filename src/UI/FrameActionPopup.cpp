@@ -610,7 +610,7 @@ CCNode* FrameActionPopup::createCellTemplate(int index) {
             if (ifVal < 1) ifVal = 1;
             if (g_frameActions[actionKey].ifCount != ifVal) {
                 g_frameActions[actionKey].ifCount = ifVal;
-                updateTickCache();
+                saveFrames();
                 triggerHUDRefresh();
             }
         }

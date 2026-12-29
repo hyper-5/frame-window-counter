@@ -35,6 +35,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         Ref<CCNode> m_precNode = nullptr;                       // 左下角 Precision L* 容器节点
         int m_lastPrecIndex = -1;                               // 上一次渲染 L* 时所处的有效动作索引
         bool m_wasCalculating = false;                          // 记录上一帧是否处于后台计算中
+        bool m_wasPrecDirty = false;                            // 记录上一次渲染时 g_isLStarDirty 的状态
         std::vector<ActiveMarker> m_activeMarkers;              // 记录标记节点及其原始世界坐标
         std::map<int, Ref<CCLabelBMFont>> m_countLabels;        // 缓存各预设的数字标签以支持高性能局部文本刷新
 
@@ -75,6 +76,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_checkpointRemovalRestoreFrame = -1;
         m_fields->m_lastPrecIndex = -1;
         m_fields->m_wasCalculating = false;
+        m_fields->m_wasPrecDirty = false;
         m_fields->m_hudCounts.clear();
         m_fields->m_activeMarkers.clear();
         m_fields->m_countLabels.clear();
@@ -569,8 +571,15 @@ class $modify(MyPlayLayer, PlayLayer) {
             idx = static_cast<int>(std::distance(g_validActions.begin(), it) - 1);
         }
 
-        if (idx != m_fields->m_lastPrecIndex || !m_fields->m_precNode || g_forcePrecRedraw) {
+        bool isDirty = g_isLStarDirty.load();
+
+        if (idx != m_fields->m_lastPrecIndex ||
+            isDirty != m_fields->m_wasPrecDirty ||
+            !m_fields->m_precNode ||
+            g_forcePrecRedraw)
+        {
             m_fields->m_lastPrecIndex = idx;
+            m_fields->m_wasPrecDirty = isDirty;
             g_forcePrecRedraw = false;
 
             if (m_fields->m_precNode) m_fields->m_precNode->removeFromParent();
@@ -580,6 +589,10 @@ class $modify(MyPlayLayer, PlayLayer) {
 
             if (this->m_uiLayer) this->m_uiLayer->addChild(m_fields->m_precNode, 1);
             else this->addChild(m_fields->m_precNode, 1);
+
+            const ccColor3B textColor = isDirty
+                ? ccColor3B{ 255, 100, 100 }
+            : ccColor3B{ 255, 255, 255 };
 
             float currentY = 0.f;
             auto addLabel = [&](bool show, const char* prefix, const std::vector<double>& arr) {
@@ -596,6 +609,7 @@ class $modify(MyPlayLayer, PlayLayer) {
                 lbl->setAnchorPoint({ 0.f, 0.f });
                 lbl->setPosition({ 0.f, currentY });
                 lbl->setScale(g_precTextScale);
+                lbl->setColor(textColor);
                 m_fields->m_precNode->addChild(lbl);
                 currentY += g_precLineSpacing;
                 };
@@ -619,6 +633,7 @@ class $modify(MyPlayLayer, PlayLayer) {
                 lbl->setAnchorPoint({ 0.f, 0.f });
                 lbl->setPosition({ 0.f, currentY });
                 lbl->setScale(g_precTextScale);
+                lbl->setColor(textColor);
                 m_fields->m_precNode->addChild(lbl);
                 currentY += g_precLineSpacing;
             }
@@ -933,6 +948,8 @@ class $modify(MyPlayLayer, PlayLayer) {
         if (!g_modEnabled) return;
         auto gm = GameManager::sharedState();
         this->updateInputTimeline(m_fields->m_currentFrame);
+        this->updatePrecisionHUD(m_fields->m_currentFrame);
+
         if (gm->getPlayLayer() && !gm->getPlayLayer()->m_isPaused) {
             if (this->m_player1 && !this->m_player1->m_isDead) {
                 if (m_fields->m_checkpointRemovalActive) {
@@ -945,8 +962,6 @@ class $modify(MyPlayLayer, PlayLayer) {
                     applyRestoredFrame();
                 }
 
-                int currentFrame = m_fields->m_currentFrame;
-                this->updatePrecisionHUD(currentFrame);
                 this->updateAndCleanMarkers();
             }
         }
