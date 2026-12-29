@@ -61,6 +61,7 @@ void startGlobalRecalc() {
 
     if (validActions.empty()) {
         g_validActions.clear();
+        g_vPercent.clear();
         g_isCalculating = false;
         g_forcePrecRedraw = true;
         return;
@@ -315,7 +316,51 @@ void startGlobalRecalc() {
 
             if (g_calcId.load() != currentId) return;
 
-            geode::Loader::get()->queueInMainThread([currentId, validActions, vBase, vN, vF, vC, vNF, vNC, vFC, vNFC]() mutable {
+            // ----------------- 5. 基于整关最终 Base L* 计算累计难度百分比 -----------------
+            std::vector<double> vPercent(N, 0.0);
+            double finalL = vBase.empty() ? 0.0 : vBase.back();
+
+            if (finalL > 0.0 && M > 0) {
+                std::vector<double> prefixNegLogP(M, 0.0);
+                double runningSum = 0.0;
+
+                for (size_t m = 0; m < M; ++m) {
+                    double x = W_Base[m] * finalL;
+                    double negLogP = 0.0;
+
+                    if (std::isnan(x) || x <= 0.0) {
+                        negLogP = -std::log(1e-15);
+                    }
+                    else if (x < 1.0) {
+                        // x 较小时直接用 std::erf(x) 保证精度
+                        double p = std::erf(x);
+                        if (p < 1e-15) p = 1e-15;
+                        negLogP = -std::log(p);
+                    }
+                    else {
+                        // x >= 1 时 p = 1 - erfc(x) 接近 1，用 -log1p(-q) 避免有效数字丢失
+                        double q = std::erfc(x);
+                        if (q >= 1.0 - 1e-15) {
+                            negLogP = -std::log(1e-15);
+                        }
+                        else if (q > 0.0) {
+                            negLogP = -std::log1p(-q);
+                        }
+                    }
+
+                    runningSum += negLogP;
+                    prefixNegLogP[m] = runningSum;
+                }
+
+                if (runningSum > 0.0) {
+                    for (size_t i = 0; i < N; ++i) {
+                        int flatIdx = std::clamp(lastFlatIdx[i], 0, static_cast<int>(M - 1));
+                        vPercent[i] = std::clamp(prefixNegLogP[flatIdx] / runningSum * 100.0, 0.0, 100.0);
+                    }
+                }
+            }
+
+            geode::Loader::get()->queueInMainThread([currentId, validActions, vBase, vN, vF, vC, vNF, vNC, vFC, vNFC, vPercent]() mutable {
                 if (g_calcId.load() == currentId) {
                     g_validActions = std::move(validActions);
                     g_vBase = std::move(vBase);
@@ -326,6 +371,7 @@ void startGlobalRecalc() {
                     g_vNC = std::move(vNC);
                     g_vFC = std::move(vFC);
                     g_vNFC = std::move(vNFC);
+                    g_vPercent = std::move(vPercent);
 
                     g_isCalculating = false;
                     g_forcePrecRedraw = true;

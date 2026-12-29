@@ -1166,15 +1166,16 @@ void SettingsPopup::buildPrecisionTab() {
         menu->addChild(toggle);
         };
 
-    addToggle("Base L*", g_showBase, menu_selector(SettingsPopup::onTBase), 40.f, 190.f, 194.f);
-    addToggle("Nerve L*", g_showN, menu_selector(SettingsPopup::onTN), 40.f, 190.f, 160.f);
-    addToggle("Fatigue L*", g_showF, menu_selector(SettingsPopup::onTF), 40.f, 190.f, 126.f);
-    addToggle("CPS L*", g_showC, menu_selector(SettingsPopup::onTC), 40.f, 190.f, 92.f);
+    addToggle("Base L*", g_showBase, menu_selector(SettingsPopup::onTBase), 40.f, 190.f, 204.f);
+    addToggle("Nerve L*", g_showN, menu_selector(SettingsPopup::onTN), 40.f, 190.f, 176.f);
+    addToggle("Fatigue L*", g_showF, menu_selector(SettingsPopup::onTF), 40.f, 190.f, 148.f);
+    addToggle("CPS L*", g_showC, menu_selector(SettingsPopup::onTC), 40.f, 190.f, 120.f);
+    addToggle("Percentage", g_showPercent, menu_selector(SettingsPopup::onTPercent), 40.f, 190.f, 92.f);
 
-    addToggle("Nerve+Fatigue", g_showNF, menu_selector(SettingsPopup::onTNF), 230.f, 405.f, 194.f);
-    addToggle("Nerve+CPS", g_showNC, menu_selector(SettingsPopup::onTNC), 230.f, 405.f, 160.f);
-    addToggle("Fatigue+CPS", g_showFC, menu_selector(SettingsPopup::onTFC), 230.f, 405.f, 126.f);
-    addToggle("Nerve+Fatigue+CPS", g_showNFC, menu_selector(SettingsPopup::onTNFC), 230.f, 405.f, 92.f);
+    addToggle("Nerve+Fatigue", g_showNF, menu_selector(SettingsPopup::onTNF), 230.f, 405.f, 204.f);
+    addToggle("Nerve+CPS", g_showNC, menu_selector(SettingsPopup::onTNC), 230.f, 405.f, 176.f);
+    addToggle("Fatigue+CPS", g_showFC, menu_selector(SettingsPopup::onTFC), 230.f, 405.f, 148.f);
+    addToggle("Nerve+Fatigue+CPS", g_showNFC, menu_selector(SettingsPopup::onTNFC), 230.f, 405.f, 120.f);
 
     m_calcBtnLabel = geode::Label::create("Start Calculation", "bigFont.fnt");
     m_calcBtnLabel->setLimitLabelWidth(185.f, 0.42f, 0.25f);
@@ -1203,6 +1204,7 @@ void SettingsPopup::onTNF(CCObject*) { g_showNF = !g_showNF;   saveSettings(); t
 void SettingsPopup::onTNC(CCObject*) { g_showNC = !g_showNC;   saveSettings(); triggerVisualRefresh(); }
 void SettingsPopup::onTFC(CCObject*) { g_showFC = !g_showFC;   saveSettings(); triggerVisualRefresh(); }
 void SettingsPopup::onTNFC(CCObject*) { g_showNFC = !g_showNFC;  saveSettings(); triggerVisualRefresh(); }
+void SettingsPopup::onTPercent(CCObject*) { g_showPercent = !g_showPercent; saveSettings(); triggerVisualRefresh(); }
 
 void SettingsPopup::onToggleCalc(CCObject*) {
     if (g_isCalculating.load()) stopGlobalRecalc();

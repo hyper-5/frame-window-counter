@@ -20,6 +20,7 @@ std::vector<FrameAction> g_validActions;                    // 参与 L* 求解�
 bool g_modEnabled = true;                                   // Mod 总开关
 bool g_showBase = true, g_showN = false, g_showF = false, g_showC = false;
 bool g_showNF = false, g_showNC = false, g_showFC = false, g_showNFC = false;
+bool g_showPercent = true;
 bool g_forcePrecRedraw = true;                              // 强制重绘 Precision HUD 标记
 int g_finalLStarDisplayMode = 0;                            // 编辑器顶部 L* 切换显示模式
 
@@ -80,6 +81,8 @@ std::chrono::steady_clock::time_point g_lastAutoSaveTime = std::chrono::steady_c
 // 8 个不同模式的逐帧精度曲线结果数组
 std::vector<double> g_vBase, g_vN, g_vF, g_vC, g_vNF, g_vNC, g_vFC, g_vNFC;
 
+std::vector<double> g_vPercent;
+
 void resetCalcSettingsToDefault() {
     if (g_macroFps != DEFAULT_MACRO_FPS || g_respawnTime != DEFAULT_RESPAWN_TIME ||
         g_targetTime != DEFAULT_TARGET_TIME || g_kT != DEFAULT_K_T ||
@@ -118,6 +121,8 @@ void loadModData() {
     g_showNC = Mod::get()->getSavedValue<bool>("show-nc", false);
     g_showFC = Mod::get()->getSavedValue<bool>("show-fc", false);
     g_showNFC = Mod::get()->getSavedValue<bool>("show-nfc", false);
+
+    g_showPercent = Mod::get()->getSavedValue<bool>("show-percent", true);
 
     g_markerCircleScale = static_cast<float>(Mod::get()->getSavedValue<double>("visual-marker-circle-scale", DEFAULT_MARKER_CIRCLE_SCALE));
     g_markerTextScale = static_cast<float>(Mod::get()->getSavedValue<double>("visual-marker-text-scale", DEFAULT_MARKER_TEXT_SCALE));
@@ -170,6 +175,7 @@ void saveSettings() {
     Mod::get()->setSavedValue("show-nc", g_showNC);
     Mod::get()->setSavedValue("show-fc", g_showFC);
     Mod::get()->setSavedValue("show-nfc", g_showNFC);
+    Mod::get()->setSavedValue("show-percent", g_showPercent);
     Mod::get()->setSavedValue("auto-save-enabled", g_autoSaveEnabled);
     Mod::get()->setSavedValue("auto-save-interval", g_autoSaveInterval);
     Mod::get()->setSavedValue("play-audio", g_playAudio);

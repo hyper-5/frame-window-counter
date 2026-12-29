@@ -139,6 +139,7 @@ protected:
     void onTNC(cocos2d::CCObject*);
     void onTFC(cocos2d::CCObject*);
     void onTNFC(cocos2d::CCObject*);
+    void onTPercent(CCObject*);
     void onToggleCalc(cocos2d::CCObject*);
 
     // L* Calc Tab 回调

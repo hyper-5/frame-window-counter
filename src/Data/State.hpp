@@ -19,6 +19,7 @@ extern std::vector<FrameAction> g_validActions;
 extern double g_macroFps;
 extern bool g_modEnabled;
 extern bool g_showBase, g_showN, g_showF, g_showC, g_showNF, g_showNC, g_showFC, g_showNFC;
+extern bool g_showPercent;
 extern bool g_forcePrecRedraw;
 extern int g_finalLStarDisplayMode;
 extern double g_respawnTime;      // 死亡到复活时间 (秒)
@@ -50,6 +51,8 @@ extern bool g_playAudio;
 extern std::atomic<uint64_t> g_actionsRevision;
 
 extern std::vector<double> g_vBase, g_vN, g_vF, g_vC, g_vNF, g_vNC, g_vFC, g_vNFC;
+
+extern std::vector<double> g_vPercent;
 
 inline std::string formatWindowVal(double val) {
     if (std::abs(val) < 1e-9) return "0";

@@ -608,6 +608,20 @@ class $modify(MyPlayLayer, PlayLayer) {
             addLabel(g_showF, "Fatigue L*: ", g_vF);
             addLabel(g_showN, "Nerve L*: ", g_vN);
             addLabel(g_showBase, "L*: ", g_vBase);
+
+            if (g_showPercent) {
+                double pct = 0.0;
+                if (idx >= 0 && idx < static_cast<int>(g_vPercent.size())) {
+                    pct = g_vPercent[idx];
+                }
+                std::string text = fmt::format("{:.2f}%", pct);
+                auto lbl = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+                lbl->setAnchorPoint({ 0.f, 0.f });
+                lbl->setPosition({ 0.f, currentY });
+                lbl->setScale(g_precTextScale);
+                m_fields->m_precNode->addChild(lbl);
+                currentY += g_precLineSpacing;
+            }
         }
     }
 
