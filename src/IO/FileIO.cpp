@@ -73,28 +73,29 @@ namespace FileIO {
                 double fw = (act.frameWindow <= 0.0) ? 1.0 : act.frameWindow;
 
                 if (k <= 1) {
+                    matjson::Value fwVal = act.isWindowEmpty ? matjson::Value("-") : matjson::Value(fw);
                     arr.push_back(matjson::makeObject({
                         {"input", inputCounter++},
-                        {"timePosition", static_cast<double>(act.frame) + act.frameOffset},
-                        {"frameWindow", fw},
+                        {"timePosition", base_frame},
+                        {"frameWindow", fwVal},
                         {"isPlayer2", act.isPlayer2},
                         {"isHold", act.isHold},
-                        {"button", act.button},
-                        {"isWindowEmpty", act.isWindowEmpty}
+                        {"button", act.button}
                         }));
                 }
                 else {
                     double w_main = std::max(fw - (k - 1.0) / k, 1.0 / k);
                     double w_sub = 1.0 / k;
+                    matjson::Value mainFwVal = act.isWindowEmpty ? matjson::Value("-") : matjson::Value(w_main);
+                    matjson::Value subFwVal = act.isWindowEmpty ? matjson::Value("-") : matjson::Value(w_sub);
 
                     arr.push_back(matjson::makeObject({
                         {"input", inputCounter++},
                         {"timePosition", base_frame},
-                        {"frameWindow", w_main},
+                        {"frameWindow", mainFwVal},
                         {"isPlayer2", act.isPlayer2},
                         {"isHold", act.isHold},
-                        {"button", act.button},
-                        {"isWindowEmpty", act.isWindowEmpty}
+                        {"button", act.button}
                         }));
 
                     for (int s = 1; s < k; ++s) {
@@ -102,11 +103,10 @@ namespace FileIO {
                         arr.push_back(matjson::makeObject({
                             {"input", inputCounter++},
                             {"timePosition", sub_frame},
-                            {"frameWindow", w_sub},
+                            {"frameWindow", subFwVal},
                             {"isPlayer2", act.isPlayer2},
                             {"isHold", act.isHold},
-                        {"button", act.button},
-                        {"isWindowEmpty", act.isWindowEmpty}
+                            {"button", act.button}
                             }));
                     }
                 }
@@ -243,9 +243,45 @@ namespace FileIO {
                             act.frame = static_cast<int>(std::floor(timePos));
                             act.frameOffset = timePos - static_cast<double>(act.frame);
                             act.button = std::clamp<int>(item["button"].asInt().unwrapOr(1), 1, 3);
-                            act.isWindowEmpty = item["isWindowEmpty"].asBool().unwrapOr(false);
-                            act.shouldDraw = true;
-                            act.frameWindow = item["frameWindow"].asDouble().unwrapOr(1.0);
+                            bool isWinEmpty = item.contains("isWindowEmpty") && item["isWindowEmpty"].asBool().unwrapOr(false);
+                            double fw = 1.0;
+
+                            if (!item.contains("frameWindow") || item["frameWindow"].isNull()) {
+                                isWinEmpty = true;
+                            }
+                            else if (auto fwNum = item["frameWindow"].asDouble(); fwNum.isOk()) {
+                                fw = fwNum.unwrap();
+                            }
+                            else if (auto fwStrRes = item["frameWindow"].asString(); fwStrRes.isOk()) {
+                                std::string fwStr = fwStrRes.unwrap();
+                                auto first = fwStr.find_first_not_of(" \t\r\n");
+                                if (first == std::string::npos) {
+                                    isWinEmpty = true;
+                                }
+                                else {
+                                    auto last = fwStr.find_last_not_of(" \t\r\n");
+                                    fwStr = fwStr.substr(first, last - first + 1);
+                                    if (fwStr == "-") {
+                                        isWinEmpty = true;
+                                    }
+                                    else {
+                                        double parsed = parseWindowExpr(fwStr, -1.0);
+                                        if (parsed >= 0.0) {
+                                            fw = parsed;
+                                        }
+                                        else {
+                                            isWinEmpty = true;
+                                        }
+                                    }
+                                }
+                            }
+                            else {
+                                isWinEmpty = true;
+                            }
+
+                            act.isWindowEmpty = isWinEmpty;
+                            act.frameWindow = isWinEmpty ? 1.0 : fw;
+                            act.shouldDraw = !isWinEmpty;
 
                             bool isP2 = false;
                             if (item.contains("isPlayer2")) {
