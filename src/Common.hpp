@@ -16,7 +16,7 @@ using namespace geode::prelude;
 
 // 默认模型与计算常数
 constexpr double DEFAULT_MACRO_FPS = 240.0;        // 默认 TPS
-constexpr double DEFAULT_RESPAWN_TIME = 0.0;       // 默认复活时间 (秒)
+constexpr double DEFAULT_RESPAWN_TIME = 0.5;       // 默认复活时间 (秒)
 constexpr double DEFAULT_TARGET_TIME = 86400.0;    // 默认目标求解时间 24小时 (秒)
 constexpr double DEFAULT_K_T = 0.0016520833717346; // Nerve
 constexpr double DEFAULT_K_U = 0.0002727763242154; // Fatigue
