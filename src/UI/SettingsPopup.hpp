@@ -7,7 +7,6 @@
 enum class SettingsTab {
     Display = 0,
     Labels,
-    Windows,
     Precision,
     LStarCalc
 };
@@ -69,15 +68,6 @@ protected:
     std::string m_labelMaxIFStr;
     int m_lastLabelId = 0;
 
-    // --- Windows Tab ---
-    geode::TextInput* m_winIfInput = nullptr;
-    geode::TextInput* m_winValInput = nullptr;
-    geode::TextInput* m_winTextInput = nullptr;
-    cocos2d::CCSprite* m_winColorSprite = nullptr;
-    cocos2d::ccColor4F m_winCurrentColor = { 1.f, 1.f, 1.f, 1.f };
-    int m_lastWinIF = 1;
-    std::string m_lastWinStr = "1";
-
     // --- Precision Tab ---
     geode::Label* m_calcBtnLabel = nullptr;
 
@@ -98,7 +88,6 @@ protected:
     // 各 Tab 构建函数
     void buildDisplayTab();
     void buildLabelsTab();
-    void buildWindowsTab();
     void buildPrecisionTab();
     void buildCalcTab();
 
@@ -119,16 +108,7 @@ protected:
     void onLabelHudToggle(cocos2d::CCObject* sender);
     void onLabelColorBtn(cocos2d::CCObject* sender);
     void onLabelBrowseAudio(cocos2d::CCObject* sender);
-    void onLabelApplyToWins(cocos2d::CCObject* sender);
     void onLabelResetAll(cocos2d::CCObject* sender);
-
-    // Windows Tab 回调
-    void loadWindowPreset();
-    void saveWindowPreset();
-    void onWinPrevIF(cocos2d::CCObject* sender);
-    void onWinNextIF(cocos2d::CCObject* sender);
-    void onWinColorBtn(cocos2d::CCObject* sender);
-    void onWinResetAll(cocos2d::CCObject* sender);
 
     // Precision Tab 回调
     void onTBase(cocos2d::CCObject*);

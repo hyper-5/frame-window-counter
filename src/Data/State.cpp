@@ -11,7 +11,6 @@
 using namespace geode::prelude;
 
 // 全局状态与数据缓存定义
-std::map<std::string, FrameWindowPreset> g_windowPresets;   // 窗口颜色预设
 std::map<std::string, LabelPreset> g_labelPresets;          // 标签区间与音效预设
 std::map<std::string, FrameAction> g_frameActions;          // 核心帧动作 Map
 std::vector<FrameAction> g_tickActionsCache;                // 按帧排序的快速只读缓存（供 PlayLayer 遍历）
@@ -103,7 +102,6 @@ void loadModData() {
     if (s_loaded) return;
     s_loaded = true;
 
-    g_windowPresets = Mod::get()->getSavedValue<std::map<std::string, FrameWindowPreset>>("window-presets");
     g_labelPresets = Mod::get()->getSavedValue<std::map<std::string, LabelPreset>>("label-presets-v2");
     g_macroFps = Mod::get()->getSavedValue<double>("macro-fps", DEFAULT_MACRO_FPS);
     g_respawnTime = Mod::get()->getSavedValue<double>("calc-respawn-time", DEFAULT_RESPAWN_TIME);
@@ -157,7 +155,6 @@ void loadModData() {
 }
 
 void saveSettings() {
-    Mod::get()->setSavedValue("window-presets", g_windowPresets);
     Mod::get()->setSavedValue("label-presets-v2", g_labelPresets);
     Mod::get()->setSavedValue("macro-fps", g_macroFps);
     Mod::get()->setSavedValue("calc-respawn-time", g_respawnTime);

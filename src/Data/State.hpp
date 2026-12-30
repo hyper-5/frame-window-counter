@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstdint>
 
-extern std::map<std::string, FrameWindowPreset> g_windowPresets;
 extern std::map<std::string, LabelPreset> g_labelPresets;
 extern std::map<std::string, FrameAction> g_frameActions;
 extern std::vector<FrameAction> g_tickActionsCache;
@@ -64,12 +63,6 @@ inline std::string formatWindowVal(double val) {
 inline std::string formatWindowInput(const FrameAction& act) {
     if (act.isWindowEmpty) return "";
     return formatWindowVal(act.frameWindow);
-}
-
-// 生成二维 window 预设键：格式为 "if_window"，例如 "1_5" 或 "2_5"
-inline std::string makeWindowPresetKey(int ifCount, double val) {
-    if (ifCount < 1) ifCount = 1;
-    return std::to_string(ifCount) + "_" + formatWindowVal(val);
 }
 
 void loadModData();

@@ -12,6 +12,7 @@
 #include <map>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 
 using namespace geode::prelude;
 
@@ -691,18 +692,32 @@ class $modify(MyPlayLayer, PlayLayer) {
                     double fw = action.frameWindow;
                     int ifVal = action.ifCount;
                     ccColor4F markerColor = { 1.f, 1.f, 1.f, 1.f };
+                    int matchedLabelId = std::numeric_limits<int>::max();
 
+                    // 自动命名：frame window 数值 + (I/F - 1) 个 '!'
                     std::string markerText = formatWindowVal(fw);
                     if (ifVal > 1) {
-                        markerText += fmt::format(" ({}I/F)", ifVal);
+                        markerText.append(static_cast<size_t>(ifVal - 1), '!');
                     }
 
-                    std::string presetKey = makeWindowPresetKey(ifVal, fw);
-                    if (g_windowPresets.contains(presetKey)) {
-                        auto& preset = g_windowPresets[presetKey];
-                        markerColor = preset.color;
-                        if (!preset.customText.empty()) {
-                            markerText = preset.customText;
+                    // 匹配标签：选取落入范围内且 ID 最小的已启用标签颜色
+                    for (auto& [idStr, preset] : g_labelPresets) {
+                        double targetVal = preset.useIF ? static_cast<double>(ifVal) : fw;
+                        if (targetVal >= preset.minVal && targetVal <= preset.maxVal) {
+                            if (preset.showInHud) {
+                                if (preset.id < matchedLabelId) {
+                                    matchedLabelId = preset.id;
+                                    markerColor = preset.color;
+                                }
+                                if (!skipAudio && !preset.audioPath.empty()) {
+                                    SoundManager::playSound(preset.audioPath);
+                                }
+                            }
+                            m_fields->m_hudCounts[preset.id]++;
+                            if (preset.showInHud && g_showHudLabels) {
+                                needsHudUpdate = true;
+                                updatedPresets.push_back(preset.id);
+                            }
                         }
                     }
 
@@ -726,20 +741,6 @@ class $modify(MyPlayLayer, PlayLayer) {
                             spawnPos = this->m_player2->getPosition();
                         }
                         this->spawnFrameWindowMarker(spawnPos, markerText, markerColor);
-                    }
-
-                    for (auto& [idStr, preset] : g_labelPresets) {
-                        double targetVal = preset.useIF ? static_cast<double>(ifVal) : fw;
-                        if (targetVal >= preset.minVal && targetVal <= preset.maxVal) {
-                            if (!skipAudio && !preset.audioPath.empty() && preset.showInHud) {
-                                SoundManager::playSound(preset.audioPath);
-                            }
-                            m_fields->m_hudCounts[preset.id]++;
-                            if (preset.showInHud && g_showHudLabels) {
-                                needsHudUpdate = true;
-                                updatedPresets.push_back(preset.id);
-                            }
-                        }
                     }
                 }
                 it++;
