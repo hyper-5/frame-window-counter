@@ -42,6 +42,12 @@ class $modify(MyPlayLayer, PlayLayer) {
         int m_lastSpawnFrame1P = -1;
         int m_lastSpawnFrame2P = -1;
 
+        // 右上角帧备注显示组件与淡出起止物理帧
+        Ref<CCLabelBMFont> m_noteLabel = nullptr;
+        int m_noteStartFrame = -1;
+        int m_noteEndFrame = -1;
+        GLubyte m_noteBaseOpacity = 255;
+
         // 实时输入时间轴组件
         Ref<CCNode> m_timelineNode = nullptr;
         Ref<CCDrawNode> m_timelineDraw = nullptr;
@@ -79,6 +85,10 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_countLabels.clear();
         m_fields->m_lastSpawnFrame1P = -1;
         m_fields->m_lastSpawnFrame2P = -1;
+        m_fields->m_noteLabel = nullptr;
+        m_fields->m_noteStartFrame = -1;
+        m_fields->m_noteEndFrame = -1;
+        m_fields->m_noteBaseOpacity = 255;
 
 #if defined(GEODE_IS_MOBILE)
         m_fields->m_isLevelEnd = false;
@@ -101,7 +111,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         return cp;
     }
 
-    void storeCheckpoint(CheckpointObject* cp) {
+    void storeCheckpoint(CheckpointObject * cp) {
         if (cp && !m_fields->m_checkpointMap.contains(cp)) {
             m_fields->m_checkpointMap[cp] = m_fields->m_currentFrame;
         }
@@ -129,7 +139,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         PlayLayer::resetLevelFromStart();
     }
 
-    void loadFromCheckpoint(CheckpointObject* p0) {
+    void loadFromCheckpoint(CheckpointObject * p0) {
         PlayLayer::loadFromCheckpoint(p0);
 
         if (!p0) return;
@@ -150,6 +160,7 @@ class $modify(MyPlayLayer, PlayLayer) {
             m_fields->m_hudCounts.clear();
             m_fields->m_lastSpawnFrame1P = -1;
             m_fields->m_lastSpawnFrame2P = -1;
+            this->clearFrameNote();
         }
     }
 
@@ -227,6 +238,7 @@ class $modify(MyPlayLayer, PlayLayer) {
     void onQuit() {
         this->unschedule(schedule_selector(MyPlayLayer::onMyTick));
         this->destroyInputTimeline();
+        this->clearFrameNote();
         SoundManager::stopAll();
         PlayLayer::onQuit();
     }
@@ -266,6 +278,7 @@ class $modify(MyPlayLayer, PlayLayer) {
 
         m_fields->m_inResetLevel = false;
         SoundManager::stopAll();
+        this->clearFrameNote();
 
 #if defined(GEODE_IS_MOBILE)
         m_fields->m_isLevelEnd = false; // 复活时重置通关锁
@@ -591,7 +604,6 @@ class $modify(MyPlayLayer, PlayLayer) {
         const float baseScale = g_hudTextScale;
         const float peakScale = g_hudTextScale * 1.2f;
 
-
         // 缩放动画
         auto scaleUp = CCEaseSineOut::create(CCScaleTo::create(TIME_UP, peakScale));
         auto scaleDown = CCEaseSineOut::create(CCScaleTo::create(TIME_DOWN, baseScale));
@@ -642,6 +654,64 @@ class $modify(MyPlayLayer, PlayLayer) {
         }
     }
 
+    void clearFrameNote() {
+        if (m_fields->m_noteLabel) {
+            m_fields->m_noteLabel->removeFromParent();
+            m_fields->m_noteLabel = nullptr;
+        }
+        m_fields->m_noteStartFrame = -1;
+        m_fields->m_noteEndFrame = -1;
+        m_fields->m_noteBaseOpacity = 255;
+    }
+
+    void showFrameNote(const std::string& text, ccColor4F /*color*/, int startFrame, int endFrame) {
+        this->clearFrameNote();
+        if (!g_modEnabled || text.empty()) return;
+
+        auto winSize = CCDirector::get()->getWinSize();
+        auto lbl = CCLabelBMFont::create("", "bigFont.fnt");
+        lbl->setID("frame-window-note"_spr);
+        lbl->setAnchorPoint({ 1.f, 1.f });
+        lbl->setPosition({ winSize.width - 8.f, winSize.height - 8.f });
+
+        applyRichTextToLabel(lbl, text, kCCTextAlignmentRight);
+        lbl->setOpacity(255);
+
+        lbl->setScale(g_hudTextScale);
+        float maxWidth = winSize.width * 0.45f;
+        float scaledW = lbl->getScaledContentSize().width;
+        if (scaledW > maxWidth && scaledW > 1e-3f) {
+            lbl->setScale(g_hudTextScale * (maxWidth / scaledW));
+        }
+
+        if (this->m_uiLayer) this->m_uiLayer->addChild(lbl, 9999);
+        else this->addChild(lbl, 9999);
+
+        m_fields->m_noteLabel = lbl;
+        m_fields->m_noteStartFrame = startFrame;
+        m_fields->m_noteEndFrame = std::max(startFrame + 1, endFrame);
+        m_fields->m_noteBaseOpacity = 255;
+    }
+
+    void updateFrameNote(int currentFrame) {
+        if (!g_modEnabled) {
+            this->clearFrameNote();
+            return;
+        }
+        if (!m_fields->m_noteLabel) return;
+
+        if (currentFrame < m_fields->m_noteStartFrame || currentFrame >= m_fields->m_noteEndFrame) {
+            this->clearFrameNote();
+            return;
+        }
+
+        float span = static_cast<float>(m_fields->m_noteEndFrame - m_fields->m_noteStartFrame);
+        float progress = std::clamp(static_cast<float>(currentFrame - m_fields->m_noteStartFrame) / span, 0.f, 1.f);
+        // 缓入淡出：刚出现时保持清晰，随后随距离下一帧越近而平滑淡出至完全透明
+        float alphaFactor = 1.f - std::pow(progress, 1.5f);
+        m_fields->m_noteLabel->setOpacity(static_cast<GLubyte>(m_fields->m_noteBaseOpacity * alphaFactor));
+    }
+
     void onPhysicsStep() {
         if (!g_modEnabled) return;
         if (!this->m_player1 || this->m_player1->m_isDead) return;
@@ -657,6 +727,7 @@ class $modify(MyPlayLayer, PlayLayer) {
             m_fields->m_lastSpawnFrame1P = -1;
             m_fields->m_lastSpawnFrame2P = -1;
             SoundManager::stopAll();
+            this->clearFrameNote();
 
             for (auto& marker : m_fields->m_activeMarkers) {
                 if (marker.node) marker.node->removeFromParent();
@@ -694,10 +765,16 @@ class $modify(MyPlayLayer, PlayLayer) {
                     ccColor4F markerColor = { 1.f, 1.f, 1.f, 1.f };
                     int matchedLabelId = std::numeric_limits<int>::max();
 
-                    // 自动命名：frame window 数值 + (I/F - 1) 个 '!'
-                    std::string markerText = formatWindowVal(fw);
-                    if (ifVal > 1) {
-                        markerText.append(static_cast<size_t>(ifVal - 1), '!');
+                    // 优先使用自定义名称，否则回退至默认命名：frame window + (I/F - 1) 个 '!'
+                    std::string markerText;
+                    if (!action.customName.empty()) {
+                        markerText = action.customName;
+                    }
+                    else {
+                        markerText = formatWindowVal(fw);
+                        if (ifVal > 1) {
+                            markerText.append(static_cast<size_t>(ifVal - 1), '!');
+                        }
                     }
 
                     // 匹配标签：选取落入范围内且 ID 最小的已启用标签颜色
@@ -742,6 +819,22 @@ class $modify(MyPlayLayer, PlayLayer) {
                         }
                         this->spawnFrameWindowMarker(spawnPos, markerText, markerColor);
                     }
+
+                    // 右上角备注：显示时长等于当前帧到下一个激活帧的差值并慢慢淡出
+                    if (!skipAudio && !action.note.empty()) {
+                        int nextFrame = -1;
+                        for (auto nextIt = it + 1; nextIt != g_tickActionsCache.end(); ++nextIt) {
+                            if (nextIt->shouldDraw && nextIt->frame > action.frame) {
+                                nextFrame = nextIt->frame;
+                                break;
+                            }
+                        }
+                        if (nextFrame <= action.frame) {
+                            double fps = g_macroFps > 1.0 ? g_macroFps : DEFAULT_MACRO_FPS;
+                            nextFrame = action.frame + std::max(1, static_cast<int>(std::round(fps * 2.0)));
+                        }
+                        this->showFrameNote(action.note, action.noteColor, action.frame, nextFrame);
+                    }
                 }
                 it++;
             }
@@ -759,6 +852,8 @@ class $modify(MyPlayLayer, PlayLayer) {
                 }
             }
         }
+
+        this->updateFrameNote(currentFrame);
     }
 
     void onMyTick(float dt) {
@@ -766,6 +861,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         auto gm = GameManager::sharedState();
         this->updateInputTimeline(m_fields->m_currentFrame);
         this->updatePrecisionHUD(m_fields->m_currentFrame);
+        this->updateFrameNote(m_fields->m_currentFrame);
 
         if (gm->getPlayLayer() && !gm->getPlayLayer()->m_isPaused) {
             if (this->m_player1 && !this->m_player1->m_isDead) {
@@ -774,7 +870,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         }
     }
 
-    void spawnFrameWindowMarker(CCPoint pos, const std::string& displayStr, ccColor4F color) {
+    void spawnFrameWindowMarker(CCPoint pos, const std::string & displayStr, ccColor4F color) {
         auto markerNode = CCNode::create();
         markerNode->setID("frame-window-marker"_spr);
 
@@ -848,6 +944,19 @@ class $modify(MyPlayLayer, PlayLayer) {
         this->refreshActiveMarkers();
         this->rebuildInputTimeline();
         this->updateInputTimeline(m_fields->m_currentFrame, true);
+
+        if (!g_modEnabled) {
+            this->clearFrameNote();
+        }
+        else if (m_fields->m_noteLabel) {
+            auto winSize = CCDirector::get()->getWinSize();
+            m_fields->m_noteLabel->setScale(g_hudTextScale);
+            float maxWidth = winSize.width * 0.45f;
+            float scaledW = m_fields->m_noteLabel->getScaledContentSize().width;
+            if (scaledW > maxWidth && scaledW > 1e-3f) {
+                m_fields->m_noteLabel->setScale(g_hudTextScale * (maxWidth / scaledW));
+            }
+        }
     }
 
     std::string findActionKeyAtFrame(int frame) {
@@ -971,7 +1080,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         toggleMenu->addChild(m_fields->m_timelineDrawToggle);
     }
 
-    void onToggleTimelineDraw(CCObject* sender) {
+    void onToggleTimelineDraw(CCObject * sender) {
         if (m_fields->m_activeTimelineKey.empty()) return;
         auto toggle = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!toggle) return;

@@ -65,6 +65,15 @@ namespace FileIO {
             std::vector<matjson::Value> arr;
             int inputCounter = 1;
 
+            auto attachCustomFields = [](matjson::Value& obj, const FrameAction& act) {
+                if (!act.customName.empty()) {
+                    obj["customName"] = act.customName;
+                }
+                if (!act.note.empty()) {
+                    obj["note"] = act.note;
+                }
+                };
+
             for (const auto& act : exportList) {
                 if (!act.shouldDraw) continue;
 
@@ -74,14 +83,16 @@ namespace FileIO {
 
                 if (k <= 1) {
                     matjson::Value fwVal = act.isWindowEmpty ? matjson::Value("-") : matjson::Value(fw);
-                    arr.push_back(matjson::makeObject({
+                    matjson::Value obj = matjson::makeObject({
                         {"input", inputCounter++},
                         {"timePosition", base_frame},
                         {"frameWindow", fwVal},
                         {"isPlayer2", act.isPlayer2},
                         {"isHold", act.isHold},
                         {"button", act.button}
-                        }));
+                        });
+                    attachCustomFields(obj, act);
+                    arr.push_back(std::move(obj));
                 }
                 else {
                     double w_main = std::max(fw - (k - 1.0) / k, 1.0 / k);
@@ -89,14 +100,16 @@ namespace FileIO {
                     matjson::Value mainFwVal = act.isWindowEmpty ? matjson::Value("-") : matjson::Value(w_main);
                     matjson::Value subFwVal = act.isWindowEmpty ? matjson::Value("-") : matjson::Value(w_sub);
 
-                    arr.push_back(matjson::makeObject({
+                    matjson::Value mainObj = matjson::makeObject({
                         {"input", inputCounter++},
                         {"timePosition", base_frame},
                         {"frameWindow", mainFwVal},
                         {"isPlayer2", act.isPlayer2},
                         {"isHold", act.isHold},
                         {"button", act.button}
-                        }));
+                        });
+                    attachCustomFields(mainObj, act);
+                    arr.push_back(std::move(mainObj));
 
                     for (int s = 1; s < k; ++s) {
                         double sub_frame = base_frame + static_cast<double>(s) / static_cast<double>(k);
@@ -311,6 +324,13 @@ namespace FileIO {
                                 isHold = item["down"].asBool().unwrapOr(false);
                             }
                             act.isHold = isHold;
+
+                            if (item.contains("customName")) {
+                                act.customName = item["customName"].asString().unwrapOr("");
+                            }
+                            if (item.contains("note")) {
+                                act.note = item["note"].asString().unwrapOr("");
+                            }
 
                             newActions.push_back(act);
                         }

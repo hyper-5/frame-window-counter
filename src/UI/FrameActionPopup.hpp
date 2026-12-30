@@ -37,6 +37,7 @@ protected:
     void onAddFramePrompt(cocos2d::CCObject*);
     void onClearAll(cocos2d::CCObject*);
     void onDeleteFrame(cocos2d::CCObject* sender);
+    void onCustomizeFrame(cocos2d::CCObject* sender);
     void onToggleMod(cocos2d::CCObject* sender);
     void onSelectAll(cocos2d::CCObject*);
     void onDeselectAll(cocos2d::CCObject*);

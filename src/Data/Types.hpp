@@ -132,8 +132,29 @@ struct FrameAction {
     int ifCount = 1;                                        // 动作自带的 I/F，普通点击为 1
     bool isHold = false;                                    // true = Hold , false = Release
     bool isWindowEmpty = false;
-    int button = 1; // GDR button id: 1 jump, 2 left, 3 right
-    double frameOffset = 0.0; // Exact fractional frame from replay formats with subframe timing
+    int button = 1;                                         // GDR button id: 1 jump, 2 left, 3 right
+    double frameOffset = 0.0;                               // Exact fractional frame from replay formats with subframe timing
+    std::string customName = "";                            // 自定义显示名称（非空时覆盖默认名）
+    std::string note = "";                                  // 帧备注（显示在关卡右上角）
+    bool hasCustomNoteColor = false;                        // 是否自定义了备注文字颜色
+    cocos2d::ccColor4F noteColor = { 1.f, 1.f, 1.f, 1.f };  // 备注文字颜色
 
-    bool operator==(const FrameAction& other) const = default;
+    bool operator==(const FrameAction& other) const {
+        return frame == other.frame &&
+            shouldDraw == other.shouldDraw &&
+            frameWindow == other.frameWindow &&
+            isPlayer2 == other.isPlayer2 &&
+            ifCount == other.ifCount &&
+            isHold == other.isHold &&
+            isWindowEmpty == other.isWindowEmpty &&
+            button == other.button &&
+            frameOffset == other.frameOffset &&
+            customName == other.customName &&
+            note == other.note &&
+            hasCustomNoteColor == other.hasCustomNoteColor &&
+            noteColor.r == other.noteColor.r &&
+            noteColor.g == other.noteColor.g &&
+            noteColor.b == other.noteColor.b &&
+            noteColor.a == other.noteColor.a;
+    }
 };

@@ -71,3 +71,58 @@ inline void closeAllModPopups() {
     }
 #endif
 }
+
+struct ParsedRichText {
+    std::string plainText;
+    std::vector<cocos2d::ccColor3B> colors;
+};
+
+inline bool parseHexByte(char hi, char lo, GLubyte& out) {
+    auto hexVal = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+        };
+    int h = hexVal(hi), l = hexVal(lo);
+    if (h < 0 || l < 0) return false;
+    out = static_cast<GLubyte>((h << 4) | l);
+    return true;
+}
+
+inline ParsedRichText parseRichText(std::string const& rich) {
+    ParsedRichText res;
+    cocos2d::ccColor3B curColor = { 255, 255, 255 };
+    for (size_t i = 0; i < rich.size(); ) {
+        if (i + 8 < rich.size() && rich[i] == '<' && rich[i + 1] == '#' && rich[i + 8] == '>') {
+            GLubyte r, g, b;
+            if (parseHexByte(rich[i + 2], rich[i + 3], r) &&
+                parseHexByte(rich[i + 4], rich[i + 5], g) &&
+                parseHexByte(rich[i + 6], rich[i + 7], b)) {
+                curColor = { r, g, b };
+                i += 9;
+                continue;
+            }
+        }
+        res.plainText.push_back(rich[i]);
+        res.colors.push_back(curColor);
+        ++i;
+    }
+    return res;
+}
+
+inline void applyRichTextToLabel(
+    cocos2d::CCLabelBMFont* lbl,
+    std::string const& rich,
+    cocos2d::CCTextAlignment align = cocos2d::kCCTextAlignmentLeft
+) {
+    if (!lbl) return;
+    auto parsed = parseRichText(rich);
+    lbl->setString(parsed.plainText.c_str());
+    lbl->setAlignment(align);
+    for (size_t i = 0; i < parsed.colors.size(); ++i) {
+        if (auto* ch = static_cast<cocos2d::CCSprite*>(lbl->getChildByTag(static_cast<int>(i)))) {
+            ch->setColor(parsed.colors[i]);
+        }
+    }
+}

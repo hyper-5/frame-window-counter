@@ -1,4 +1,5 @@
 #include "FrameActionPopup.hpp"
+#include "FrameCustomPopup.hpp"
 #include "AddFramePopup.hpp"
 #include "SettingsPopup.hpp"
 #include "../Data/State.hpp"
@@ -8,6 +9,52 @@
 #include <cmath>
 
 using namespace geode::prelude;
+
+namespace {
+    CCNode* createPencilIconNode(bool highlighted) {
+
+        auto container = CCNode::create();
+        container->setContentSize({ 20.f, 20.f });
+        container->ignoreAnchorPointForPosition(false);
+        container->setAnchorPoint({ 0.5f, 0.5f });
+
+        auto draw = CCDrawNode::create();
+        draw->setPosition({ 10.f, 10.f });
+        draw->setRotation(-45.f);
+
+        const ccColor4F black = { 0.f, 0.f, 0.f, 1.f };
+        const ccColor4F bodyColor = highlighted
+            ? ccColor4F{ 0.28f, 0.92f, 1.f, 1.f }   // 已自定义：亮青色笔身
+        : ccColor4F{ 1.f, 0.78f, 0.16f, 1.f };  // 默认：金黄色笔身
+        const ccColor4F woodColor = { 0.95f, 0.80f, 0.58f, 1.f };
+        const ccColor4F metalColor = { 0.82f, 0.84f, 0.88f, 1.f };
+        const ccColor4F eraserColor = { 0.96f, 0.50f, 0.60f, 1.f };
+        const ccColor4F tipColor = { 0.18f, 0.18f, 0.20f, 1.f };
+
+        // 笔身
+        CCPoint body[4] = { { -3.5f, -2.4f }, { 4.5f, -2.4f }, { 4.5f, 2.4f }, { -3.5f, 2.4f } };
+        draw->drawPolygon(body, 4, bodyColor, 0.8f, black);
+
+        // 金属箍
+        CCPoint metal[4] = { { 4.5f, -2.4f }, { 6.0f, -2.4f }, { 6.0f, 2.4f }, { 4.5f, 2.4f } };
+        draw->drawPolygon(metal, 4, metalColor, 0.8f, black);
+
+        // 橡皮
+        CCPoint eraser[4] = { { 6.0f, -2.4f }, { 8.0f, -2.4f }, { 8.0f, 2.4f }, { 6.0f, 2.4f } };
+        draw->drawPolygon(eraser, 4, eraserColor, 0.8f, black);
+
+        // 木质笔头
+        CCPoint wood[4] = { { -6.0f, -1.1f }, { -3.5f, -2.4f }, { -3.5f, 2.4f }, { -6.0f, 1.1f } };
+        draw->drawPolygon(wood, 4, woodColor, 0.8f, black);
+
+        // 笔尖
+        CCPoint tip[3] = { { -8.2f, 0.f }, { -6.0f, -1.1f }, { -6.0f, 1.1f } };
+        draw->drawPolygon(tip, 3, tipColor, 0.7f, black);
+
+        container->addChild(draw);
+        return container;
+    }
+}
 
 // 自定义菜单：只允许在绑定的容器（ScrollLayer）边界内响应点击
 class ClippedMenu : public CCMenu {
@@ -327,6 +374,33 @@ void FrameActionPopup::onDeleteFrame(CCObject* sender) {
     this->updateScrollClipping(true);
 }
 
+void FrameActionPopup::onCustomizeFrame(CCObject* sender) {
+    auto btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender);
+    if (!btn) return;
+    auto strObj = static_cast<cocos2d::CCString*>(btn->getUserObject());
+    if (!strObj) return;
+    std::string keyStr = strObj->getCString();
+
+    if (!g_frameActions.contains(keyStr)) return;
+
+    Ref<FrameActionPopup> safeThis = this;
+    if (auto popup = FrameCustomPopup::create(keyStr, [safeThis]() {
+        if (safeThis && safeThis->getParent()) {
+            float savedScrollY = 0.f;
+            if (safeThis->m_scrollLayer && safeThis->m_scrollLayer->m_contentLayer) {
+                savedScrollY = safeThis->m_scrollLayer->m_contentLayer->getPositionY();
+            }
+            safeThis->refreshList(false);
+            if (safeThis->m_scrollLayer && safeThis->m_scrollLayer->m_contentLayer) {
+                safeThis->m_scrollLayer->m_contentLayer->setPositionY(savedScrollY);
+            }
+            safeThis->updateScrollClipping(true);
+        }
+        })) {
+        popup->showInstant();
+    }
+}
+
 void FrameActionPopup::jumpToFrame(int targetFrame) {
     this->refreshList(true);
     int targetIndex = -1;
@@ -488,6 +562,20 @@ void FrameActionPopup::refreshList(bool rebuildKeys) {
                     drawToggle->setUserObject(cocos2d::CCString::create(actionKey));
                     drawToggle->toggle(action.shouldDraw);
                 }
+
+                if (auto customBtn = static_cast<CCMenuItemSpriteExtra*>(menu->getChildByID("custom-btn"_spr))) {
+                    customBtn->setUserObject(cocos2d::CCString::create(actionKey));
+                    bool hasCustom = !action.customName.empty() || !action.note.empty() || action.hasCustomNoteColor;
+                    if (auto normalImg = customBtn->getNormalImage()) {
+                        if (auto defIcon = normalImg->getChildByID("pencil-default"_spr)) {
+                            defIcon->setVisible(!hasCustom);
+                        }
+                        if (auto hiIcon = normalImg->getChildByID("pencil-active"_spr)) {
+                            hiIcon->setVisible(hasCustom);
+                        }
+                    }
+                }
+
                 if (auto delBtn = static_cast<CCMenuItemSpriteExtra*>(menu->getChildByID("del-btn"_spr))) {
                     delBtn->setUserObject(cocos2d::CCString::create(actionKey));
                 }
@@ -587,13 +675,13 @@ CCNode* FrameActionPopup::createCellTemplate(int index) {
 
     auto ifText = CCLabelBMFont::create("I/F:", "chatFont.fnt");
     ifText->setAnchorPoint({ 0.f, 0.5f });
-    ifText->setPosition({ 260.f, 20.f });
+    ifText->setPosition({ 246.f, 20.f });
     ifText->setScale(0.45f);
     cell->addChild(ifText);
 
-    auto ifInput = TextInput::create(38.f, "1");
+    auto ifInput = TextInput::create(36.f, "1");
     ifInput->setFilter("0123456789");
-    ifInput->setPosition({ 305.f, 20.f });
+    ifInput->setPosition({ 286.f, 20.f });
     ifInput->setScale(0.85f);
     ifInput->setID("if-input"_spr);
     ifInput->setCallback([ifInput](std::string const& text) {
@@ -617,10 +705,34 @@ CCNode* FrameActionPopup::createCellTemplate(int index) {
         });
     cell->addChild(ifInput);
 
+    // 自定义按钮（铅笔图标，位于删除按钮左侧）
+    auto customIconWrap = CCNode::create();
+    customIconWrap->setContentSize({ 20.f, 20.f });
+
+    auto defaultPencil = createPencilIconNode(false);
+    defaultPencil->setID("pencil-default"_spr);
+    defaultPencil->setPosition({ 10.f, 10.f });
+    customIconWrap->addChild(defaultPencil);
+
+    auto activePencil = createPencilIconNode(true);
+    activePencil->setID("pencil-active"_spr);
+    activePencil->setPosition({ 10.f, 10.f });
+    activePencil->setVisible(false);
+    customIconWrap->addChild(activePencil);
+
+    auto customBtn = CCMenuItemSpriteExtra::create(
+        customIconWrap,
+        this,
+        menu_selector(FrameActionPopup::onCustomizeFrame)
+    );
+    customBtn->setPosition({ 330.f, 20.f });
+    customBtn->setID("custom-btn"_spr);
+    menu->addChild(customBtn);
+
     auto delRowSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
     delRowSpr->setScale(0.55f);
     auto delRowBtn = CCMenuItemSpriteExtra::create(delRowSpr, this, menu_selector(FrameActionPopup::onDeleteFrame));
-    delRowBtn->setPosition({ 360.f, 20.f });
+    delRowBtn->setPosition({ 368.f, 20.f });
     delRowBtn->setID("del-btn"_spr);
     menu->addChild(delRowBtn);
 
@@ -846,6 +958,16 @@ void FrameActionPopup::mergeDuplicateFrames() {
             }
             if (act.isHold) {
                 mergedList.back().isHold = true;
+            }
+            if (mergedList.back().customName.empty() && !act.customName.empty()) {
+                mergedList.back().customName = act.customName;
+            }
+            if (mergedList.back().note.empty() && !act.note.empty()) {
+                mergedList.back().note = act.note;
+            }
+            if (!mergedList.back().hasCustomNoteColor && act.hasCustomNoteColor) {
+                mergedList.back().hasCustomNoteColor = true;
+                mergedList.back().noteColor = act.noteColor;
             }
             // 保留该帧第一个动作的 frameWindow 作为宏观入口窗口
         }
