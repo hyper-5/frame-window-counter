@@ -24,12 +24,10 @@ class $modify(MyPlayLayer, PlayLayer) {
     struct Fields {
         int m_currentFrame = 0;                                 // 基于实际物理步计数的帧号，不受 timewarp 干扰
         int m_lastFrame = -1;                                   // 初始设为 -1，保证第 0 帧能够触发
-        std::map<void*, int> m_checkpointMap;                   // 记录检查点对象对应的首次保存帧号，仅用于去重与普通加载
-        std::vector<int> m_checkpointFrameStack;                // 按检查点栈顺序独立保存每个检查点的真实物理帧号
-		int m_pendingRestoreFrame = -1;                         // 记录下一次 restoreCheckpoint() 的目标帧号，-1 表示无效
-		bool m_restoreFrameArmed = false;                       // 标记下一次 restoreCheckpoint() 是否应当执行帧恢复
-		bool m_checkpointRemovalActive = false;                 // 标记当前是否处于 removeCheckpoint() 的帧恢复阶段
-		int m_checkpointRemovalRestoreFrame = -1;               // 记录 removeCheckpoint() 触发的帧恢复目标帧号，-1 表示无效
+        std::map<CheckpointObject*, int> m_checkpointMap;       // 记录每个检查点创建时的真实物理帧号
+        bool m_inResetLevel = false;                            // 标记当前是否处于 PlayLayer::resetLevel() 执行期间
+        bool m_loadedCheckpointInReset = false;                 // 标记本次 resetLevel() 是否实际加载了检查点
+        int m_loadedCheckpointFrame = 0;                        // 本次 resetLevel() 加载的检查点帧号
         std::map<int, int> m_hudCounts;                         // 各预设 ID 对应的当前累计命中次数
         Ref<CCNode> m_hudNode = nullptr;                        // 左上角 HUD 容器节点
         Ref<CCNode> m_precNode = nullptr;                       // 左下角 Precision L* 容器节点
@@ -69,11 +67,9 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_currentFrame = 0;
         m_fields->m_lastFrame = -1;
         m_fields->m_checkpointMap.clear();
-        m_fields->m_checkpointFrameStack.clear();
-        m_fields->m_pendingRestoreFrame = -1;
-        m_fields->m_restoreFrameArmed = false;
-        m_fields->m_checkpointRemovalActive = false;
-        m_fields->m_checkpointRemovalRestoreFrame = -1;
+        m_fields->m_inResetLevel = false;
+        m_fields->m_loadedCheckpointInReset = false;
+        m_fields->m_loadedCheckpointFrame = 0;
         m_fields->m_lastPrecIndex = -1;
         m_fields->m_wasCalculating = false;
         m_fields->m_wasPrecDirty = false;
@@ -96,213 +92,63 @@ class $modify(MyPlayLayer, PlayLayer) {
         return true;
     }
 
-    void rememberCheckpoint(CheckpointObject * cp) {
-        if (!cp) return;
-
-        auto key = static_cast<void*>(cp);
-
-        if (m_fields->m_checkpointMap.contains(key)) {
-            return;
-        }
-
-        const int frame = m_fields->m_currentFrame;
-        m_fields->m_checkpointMap[key] = frame;
-        m_fields->m_checkpointFrameStack.push_back(frame);
-
-        geode::log::debug(
-            "FrameAction: checkpoint pushed at physical frame {} ({:p}), stack size {}",
-            frame, key, m_fields->m_checkpointFrameStack.size()
-        );
-    }
-
-    int getSavedCheckpointFrame(CheckpointObject * cp) {
-        if (cp && this->m_checkpointArray) {
-            for (unsigned int i = 0; i < this->m_checkpointArray->count(); i++) {
-                auto currentCp = static_cast<CheckpointObject*>(
-                    this->m_checkpointArray->objectAtIndex(i)
-                    );
-
-                if (currentCp == cp) {
-                    if (i < m_fields->m_checkpointFrameStack.size()) {
-                        return m_fields->m_checkpointFrameStack[i];
-                    }
-                    break;
-                }
-            }
-        }
-
-        if (cp) {
-            auto it = m_fields->m_checkpointMap.find(static_cast<void*>(cp));
-            if (it != m_fields->m_checkpointMap.end()) {
-                return it->second;
-            }
-        }
-
-        if (!m_fields->m_checkpointFrameStack.empty()) {
-            return m_fields->m_checkpointFrameStack.back();
-        }
-
-        return -1;
-    }
-
-    // 放置检查点时，记录当前真实的物理帧号
     CheckpointObject* createCheckpoint() {
         auto cp = PlayLayer::createCheckpoint();
-
         if (cp) {
-            rememberCheckpoint(cp);
+            m_fields->m_checkpointMap[cp] = m_fields->m_currentFrame;
         }
-
         return cp;
     }
 
-    void storeCheckpoint(CheckpointObject * cp) {
+    void storeCheckpoint(CheckpointObject* cp) {
+        if (cp && !m_fields->m_checkpointMap.contains(cp)) {
+            m_fields->m_checkpointMap[cp] = m_fields->m_currentFrame;
+        }
         PlayLayer::storeCheckpoint(cp);
     }
 
-    // 移除检查点时，从独立 checkpoint 栈中弹出最上层，
-    // 并把新的栈顶作为下一次恢复目标。
     void removeCheckpoint(bool p0) {
-        if (this->m_isPracticeMode &&
-            !m_fields->m_checkpointFrameStack.empty()) {
-
-            const int beforeStackSize =
-                static_cast<int>(m_fields->m_checkpointFrameStack.size());
-
-            if (!p0 || beforeStackSize == 1) {
-                m_fields->m_checkpointFrameStack.pop_back();
-
-                if (!m_fields->m_checkpointFrameStack.empty()) {
-                    m_fields->m_checkpointRemovalActive = true;
-                    m_fields->m_checkpointRemovalRestoreFrame =
-                        m_fields->m_checkpointFrameStack.back();
-                    armCheckpointRestore(
-                        m_fields->m_checkpointFrameStack.back()
-                    );
-                }
-                else {
-                    m_fields->m_checkpointRemovalActive = false;
-                    m_fields->m_checkpointRemovalRestoreFrame = -1;
-                    m_fields->m_pendingRestoreFrame = -1;
-                    m_fields->m_restoreFrameArmed = false;
-                }
-            }
-        }
-
         PlayLayer::removeCheckpoint(p0);
+    }
 
+    void removeAllCheckpoints() {
+        PlayLayer::removeAllCheckpoints();
         m_fields->m_checkpointMap.clear();
+    }
 
-        if (this->m_checkpointArray) {
-            const unsigned int count = this->m_checkpointArray->count();
-            const unsigned int stackCount =
-                static_cast<unsigned int>(m_fields->m_checkpointFrameStack.size());
-
-            for (unsigned int i = 0; i < count && i < stackCount; i++) {
-                auto cp = static_cast<CheckpointObject*>(
-                    this->m_checkpointArray->objectAtIndex(i)
-                    );
-
-                if (cp) {
-                    m_fields->m_checkpointMap[static_cast<void*>(cp)] =
-                        m_fields->m_checkpointFrameStack[i];
-                }
-            }
-        }
-
-        // 如果当前删除流程已经结束，确保恢复目标始终是新的栈顶。
-        if (m_fields->m_checkpointRemovalActive &&
-            !m_fields->m_checkpointFrameStack.empty()) {
-            m_fields->m_checkpointRemovalRestoreFrame =
-                m_fields->m_checkpointFrameStack.back();
-            armCheckpointRestore(
-                m_fields->m_checkpointFrameStack.back()
-            );
+    void togglePracticeMode(bool practiceMode) {
+        PlayLayer::togglePracticeMode(practiceMode);
+        if (!this->m_checkpointArray || this->m_checkpointArray->count() == 0) {
+            m_fields->m_checkpointMap.clear();
         }
     }
 
-    void armCheckpointRestore(int frame) {
-        if (frame < 0) return;
-
-        m_fields->m_pendingRestoreFrame = frame;
-        m_fields->m_restoreFrameArmed = true;
+    void resetLevelFromStart() {
+        m_fields->m_checkpointMap.clear();
+        PlayLayer::resetLevelFromStart();
     }
 
-    void applyRestoredFrame() {
-        if (!m_fields->m_restoreFrameArmed) return;
-
-        const int frame = m_fields->m_pendingRestoreFrame;
-        if (frame < 0) {
-            m_fields->m_restoreFrameArmed = false;
-            return;
-        }
-
-        m_fields->m_currentFrame = frame;
-        m_fields->m_lastFrame = frame - 1;
-        m_fields->m_lastPrecIndex = -1;
-        g_forcePrecRedraw = true;
-        m_fields->m_hudCounts.clear();
-        m_fields->m_lastSpawnFrame1P = -1;
-        m_fields->m_lastSpawnFrame2P = -1;
-
-        geode::log::debug(
-            "FrameAction: restored physical frame {}",
-            frame
-        );
-
-        m_fields->m_restoreFrameArmed = false;
-        m_fields->m_pendingRestoreFrame = -1;
-    }
-
-    // 从检查点恢复时，恢复保存的真实物理帧号
-    void loadFromCheckpoint(CheckpointObject * p0) {
-        int checkpointFrame = -1;
-
-        if (m_fields->m_checkpointRemovalActive) {
-            checkpointFrame = m_fields->m_checkpointRemovalRestoreFrame;
-        }
-        else {
-            checkpointFrame = getSavedCheckpointFrame(p0);
-        }
-
-        if (checkpointFrame >= 0) {
-            armCheckpointRestore(checkpointFrame);
-        }
-
+    void loadFromCheckpoint(CheckpointObject* p0) {
         PlayLayer::loadFromCheckpoint(p0);
 
-        applyRestoredFrame();
-    }
+        if (!p0) return;
 
-    void processCheckpoints() {
-        PlayLayer::processCheckpoints();
+        auto it = m_fields->m_checkpointMap.find(p0);
+        if (it == m_fields->m_checkpointMap.end()) return;
 
-        if (m_fields->m_checkpointRemovalActive) {
-            armCheckpointRestore(m_fields->m_checkpointRemovalRestoreFrame);
-            applyRestoredFrame();
+        int frame = it->second;
+        if (m_fields->m_inResetLevel) {
+            m_fields->m_loadedCheckpointInReset = true;
+            m_fields->m_loadedCheckpointFrame = frame;
         }
-        else if (m_fields->m_restoreFrameArmed) {
-            applyRestoredFrame();
-        }
-        else if (this->m_isPracticeMode &&
-            m_fields->m_currentFrame == 0 &&
-            !m_fields->m_checkpointFrameStack.empty()) {
-            armCheckpointRestore(m_fields->m_checkpointFrameStack.back());
-            applyRestoredFrame();
-        }
-    }
-
-    void postUpdate(float dt) {
-        PlayLayer::postUpdate(dt);
-
-        if (m_fields->m_checkpointRemovalActive) {
-            armCheckpointRestore(m_fields->m_checkpointRemovalRestoreFrame);
-            applyRestoredFrame();
-            m_fields->m_checkpointRemovalActive = false;
-            m_fields->m_checkpointRemovalRestoreFrame = -1;
-        }
-        else if (m_fields->m_restoreFrameArmed) {
-            applyRestoredFrame();
+        else {
+            m_fields->m_currentFrame = frame;
+            m_fields->m_lastFrame = frame - 1;
+            m_fields->m_lastPrecIndex = -1;
+            g_forcePrecRedraw = true;
+            m_fields->m_hudCounts.clear();
+            m_fields->m_lastSpawnFrame1P = -1;
+            m_fields->m_lastSpawnFrame2P = -1;
         }
     }
 
@@ -411,67 +257,41 @@ class $modify(MyPlayLayer, PlayLayer) {
     }
 
     void resetLevel() {
-        int restoreFrame = -1;
-
-        if (m_fields->m_checkpointRemovalActive &&
-            m_fields->m_checkpointRemovalRestoreFrame >= 0) {
-            restoreFrame = m_fields->m_checkpointRemovalRestoreFrame;
-        }
-        else if (m_fields->m_pendingRestoreFrame >= 0) {
-            restoreFrame = m_fields->m_pendingRestoreFrame;
-        }
-        else if (this->m_isPracticeMode) {
-            CheckpointObject* cp = nullptr;
-
-            if (this->m_checkpointArray &&
-                this->m_checkpointArray->count() > 0) {
-                cp = static_cast<CheckpointObject*>(
-                    this->m_checkpointArray->lastObject()
-                    );
-            }
-
-            if (cp) {
-                restoreFrame = getSavedCheckpointFrame(cp);
-            }
-
-            if (restoreFrame < 0 &&
-                !m_fields->m_checkpointFrameStack.empty()) {
-                restoreFrame = m_fields->m_checkpointFrameStack.back();
-            }
-        }
-
-        if (restoreFrame >= 0) {
-            armCheckpointRestore(restoreFrame);
-        }
+        m_fields->m_inResetLevel = true;
+        m_fields->m_loadedCheckpointInReset = false;
+        m_fields->m_loadedCheckpointFrame = 0;
 
         PlayLayer::resetLevel();
+
+        m_fields->m_inResetLevel = false;
         SoundManager::stopAll();
 
 #if defined(GEODE_IS_MOBILE)
         m_fields->m_isLevelEnd = false; // 复活时重置通关锁
 #endif
 
-        if (m_fields->m_restoreFrameArmed) {
-            applyRestoredFrame();
+        int restoreFrame = 0;
+        if (m_fields->m_loadedCheckpointInReset) {
+            restoreFrame = m_fields->m_loadedCheckpointFrame;
         }
-        else if (restoreFrame >= 0) {
-            m_fields->m_currentFrame = restoreFrame;
-            m_fields->m_lastFrame = restoreFrame - 1; // 设为前一帧，保证当前起点帧的动作能在 onPhysicsStep 中触发
-            m_fields->m_lastPrecIndex = -1;
-            g_forcePrecRedraw = true;
-            m_fields->m_hudCounts.clear();
-            m_fields->m_lastSpawnFrame1P = -1;
-            m_fields->m_lastSpawnFrame2P = -1;
+        else if (this->m_isPracticeMode &&
+            this->m_checkpointArray &&
+            this->m_checkpointArray->count() > 0) {
+            if (auto* cp = static_cast<CheckpointObject*>(this->m_checkpointArray->lastObject())) {
+                auto it = m_fields->m_checkpointMap.find(cp);
+                if (it != m_fields->m_checkpointMap.end()) {
+                    restoreFrame = it->second;
+                }
+            }
         }
-        else {
-            m_fields->m_currentFrame = 0;
-            m_fields->m_lastFrame = -1;
-            m_fields->m_lastPrecIndex = -1;
-            g_forcePrecRedraw = true;
-            m_fields->m_hudCounts.clear();
-            m_fields->m_lastSpawnFrame1P = -1;
-            m_fields->m_lastSpawnFrame2P = -1;
-        }
+
+        m_fields->m_currentFrame = restoreFrame;
+        m_fields->m_lastFrame = restoreFrame - 1;
+        m_fields->m_lastPrecIndex = -1;
+        g_forcePrecRedraw = true;
+        m_fields->m_hudCounts.clear();
+        m_fields->m_lastSpawnFrame1P = -1;
+        m_fields->m_lastSpawnFrame2P = -1;
 
         // 清空存活标记
         for (auto& marker : m_fields->m_activeMarkers) {
@@ -825,10 +645,6 @@ class $modify(MyPlayLayer, PlayLayer) {
         if (!g_modEnabled) return;
         if (!this->m_player1 || this->m_player1->m_isDead) return;
 
-        if (m_fields->m_restoreFrameArmed) {
-            applyRestoredFrame();
-        }
-
         m_fields->m_currentFrame++;
         int currentFrame = m_fields->m_currentFrame;
 
@@ -952,16 +768,6 @@ class $modify(MyPlayLayer, PlayLayer) {
 
         if (gm->getPlayLayer() && !gm->getPlayLayer()->m_isPaused) {
             if (this->m_player1 && !this->m_player1->m_isDead) {
-                if (m_fields->m_checkpointRemovalActive) {
-                    armCheckpointRestore(m_fields->m_checkpointRemovalRestoreFrame);
-                    applyRestoredFrame();
-                    m_fields->m_checkpointRemovalActive = false;
-                    m_fields->m_checkpointRemovalRestoreFrame = -1;
-                }
-                else if (m_fields->m_restoreFrameArmed) {
-                    applyRestoredFrame();
-                }
-
                 this->updateAndCleanMarkers();
             }
         }
