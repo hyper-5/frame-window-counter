@@ -47,6 +47,7 @@ float g_timingsTextScale = DEFAULT_TIMINGS_TEXT_SCALE;
 float g_noteTextScale = DEFAULT_NOTE_TEXT_SCALE;
 bool g_showTimings = DEFAULT_SHOW_TIMINGS;
 bool g_showNotes = DEFAULT_SHOW_NOTES;
+float g_timelineSpeed = DEFAULT_TIMELINE_SPEED;
 
 std::atomic<uint64_t> g_actionsRevision{ 1 };
 
@@ -63,6 +64,7 @@ void saveVisualSettings() {
     Mod::get()->setSavedValue("visual-note-text-scale", static_cast<double>(g_noteTextScale));
     Mod::get()->setSavedValue("visual-show-timings", g_showTimings);
     Mod::get()->setSavedValue("visual-show-notes", g_showNotes);
+    Mod::get()->setSavedValue("visual-timeline-speed", static_cast<double>(g_timelineSpeed));
 }
 
 void resetVisualSettingsToDefault() {
@@ -78,6 +80,7 @@ void resetVisualSettingsToDefault() {
     g_noteTextScale = DEFAULT_NOTE_TEXT_SCALE;
     g_showTimings = DEFAULT_SHOW_TIMINGS;
     g_showNotes = DEFAULT_SHOW_NOTES;
+    g_timelineSpeed = DEFAULT_TIMELINE_SPEED;
     saveVisualSettings();
     triggerVisualRefresh();
 }
@@ -149,6 +152,7 @@ void loadModData() {
     g_noteTextScale = static_cast<float>(Mod::get()->getSavedValue<double>("visual-note-text-scale", DEFAULT_NOTE_TEXT_SCALE));
     g_showTimings = Mod::get()->getSavedValue<bool>("visual-show-timings", DEFAULT_SHOW_TIMINGS);
     g_showNotes = Mod::get()->getSavedValue<bool>("visual-show-notes", DEFAULT_SHOW_NOTES);
+    g_timelineSpeed = static_cast<float>(Mod::get()->getSavedValue<double>("visual-timeline-speed", DEFAULT_TIMELINE_SPEED));
 
     if (!Mod::get()->getSavedValue<bool>("label-presets-migrated-v3", false)) {
         for (auto it = g_labelPresets.begin(); it != g_labelPresets.end(); ) {

@@ -20,6 +20,7 @@ namespace {
     constexpr float kPrecSpaceMin = 4.0f, kPrecSpaceMax = 40.0f;
     constexpr float kTimingsTextMin = 0.1f, kTimingsTextMax = 1.5f;
     constexpr float kNoteTextMin = 0.1f, kNoteTextMax = 1.5f;
+    constexpr float kTimelineSpeedMin = 0.2f, kTimelineSpeedMax = 5.0f;
 
     float toNorm(float val, float minV, float maxV) {
         return std::clamp((val - minV) / (maxV - minV), 0.f, 1.f);
@@ -119,6 +120,8 @@ void SettingsPopup::clearTabPointers() {
     m_noteTextInput = nullptr;
     m_showTimingsToggle = nullptr;
     m_showNotesToggle = nullptr;
+	m_timelineSpeedSlider = nullptr;
+	m_timelineSpeedInput = nullptr;
 }
 
 void SettingsPopup::rebuildTabBar() {
@@ -218,11 +221,11 @@ void SettingsPopup::buildDisplayTab() {
         float hardMin, const char* fmtStr, Slider*& outSlider, TextInput*& outInput) {
             auto lbl = geode::Label::create(title, "bigFont.fnt");
             lbl->setAnchorPoint({ 1.f, 0.5f });
-            lbl->setLimitLabelWidth(134.f, 0.31f, 0.18f);
+            lbl->setLimitLabelWidth(134.f, 0.30f, 0.18f);
             lbl->setPosition({ 158.f, y });
             m_tabContent->addChild(lbl);
 
-            auto slider = Slider::create(this, menu_selector(SettingsPopup::onDisplaySliderChanged), 0.55f);
+            auto slider = Slider::create(this, menu_selector(SettingsPopup::onDisplaySliderChanged), 0.52f);
             slider->setPosition({ 248.f, y });
             slider->setValue(toNorm(targetVar, minV, maxV));
             slider->updateBar();
@@ -231,7 +234,7 @@ void SettingsPopup::buildDisplayTab() {
 
             auto input = TextInput::create(68.f, "0.0");
             input->setPosition({ 378.f, y });
-            input->setScale(0.56f);
+            input->setScale(0.50f);
             input->setFilter("0123456789.");
             input->setNumericMode(true);
             input->setString(fmt::format(fmt::runtime(fmtStr), targetVar));
@@ -254,38 +257,39 @@ void SettingsPopup::buildDisplayTab() {
             outInput = input;
         };
 
-    addRow("Circle Size:", 215.0f, g_markerCircleScale, kCircleMin, kCircleMax, 0.05f, "{:.2f}", m_circleScaleSlider, m_circleScaleInput);
-    addRow("Marker Num Size:", 197.5f, g_markerTextScale, kMarkerTextMin, kMarkerTextMax, 0.05f, "{:.2f}", m_markerTextSlider, m_markerTextInput);
-    addRow("HUD Text Size:", 180.0f, g_hudTextScale, kHudTextMin, kHudTextMax, 0.05f, "{:.2f}", m_hudTextSlider, m_hudTextInput);
-    addRow("HUD Line Spacing:", 162.5f, g_hudLineSpacing, kHudSpaceMin, kHudSpaceMax, 2.0f, "{:.1f}", m_hudSpacingSlider, m_hudSpacingInput);
-    addRow("Precision Size:", 145.0f, g_precTextScale, kPrecTextMin, kPrecTextMax, 0.05f, "{:.2f}", m_precTextSlider, m_precTextInput);
-    addRow("Prec. Spacing:", 127.5f, g_precLineSpacing, kPrecSpaceMin, kPrecSpaceMax, 2.0f, "{:.1f}", m_precSpacingSlider, m_precSpacingInput);
-    addRow("Timings Size:", 110.0f, g_timingsTextScale, kTimingsTextMin, kTimingsTextMax, 0.05f, "{:.2f}", m_timingsTextSlider, m_timingsTextInput);
-    addRow("Note Size:", 92.5f, g_noteTextScale, kNoteTextMin, kNoteTextMax, 0.05f, "{:.2f}", m_noteTextSlider, m_noteTextInput);
+    addRow("Circle Size:", 217.0f, g_markerCircleScale, kCircleMin, kCircleMax, 0.05f, "{:.2f}", m_circleScaleSlider, m_circleScaleInput);
+    addRow("Marker Num Size:", 200.5f, g_markerTextScale, kMarkerTextMin, kMarkerTextMax, 0.05f, "{:.2f}", m_markerTextSlider, m_markerTextInput);
+    addRow("HUD Text Size:", 184.0f, g_hudTextScale, kHudTextMin, kHudTextMax, 0.05f, "{:.2f}", m_hudTextSlider, m_hudTextInput);
+    addRow("HUD Line Spacing:", 167.5f, g_hudLineSpacing, kHudSpaceMin, kHudSpaceMax, 2.0f, "{:.1f}", m_hudSpacingSlider, m_hudSpacingInput);
+    addRow("Precision Size:", 151.0f, g_precTextScale, kPrecTextMin, kPrecTextMax, 0.05f, "{:.2f}", m_precTextSlider, m_precTextInput);
+    addRow("Prec. Spacing:", 134.5f, g_precLineSpacing, kPrecSpaceMin, kPrecSpaceMax, 2.0f, "{:.1f}", m_precSpacingSlider, m_precSpacingInput);
+    addRow("Timings Size:", 118.0f, g_timingsTextScale, kTimingsTextMin, kTimingsTextMax, 0.05f, "{:.2f}", m_timingsTextSlider, m_timingsTextInput);
+    addRow("Note Size:", 101.5f, g_noteTextScale, kNoteTextMin, kNoteTextMax, 0.05f, "{:.2f}", m_noteTextSlider, m_noteTextInput);
+    addRow("Timeline Speed:", 85.0f, g_timelineSpeed, kTimelineSpeedMin, kTimelineSpeedMax, 0.05f, "{:.2f}", m_timelineSpeedSlider, m_timelineSpeedInput);
 
     // 底部第 1 排：Auto-Save | Interval (s) | Play Audio
     auto autoSaveLbl = geode::Label::create("Auto-Save:", "bigFont.fnt");
     autoSaveLbl->setAnchorPoint({ 1.f, 0.5f });
-    autoSaveLbl->setLimitLabelWidth(84.f, 0.31f, 0.18f);
-    autoSaveLbl->setPosition({ 102.f, 73.f });
+    autoSaveLbl->setLimitLabelWidth(84.f, 0.30f, 0.18f);
+    autoSaveLbl->setPosition({ 102.f, 66.f });
     m_tabContent->addChild(autoSaveLbl);
 
     m_autoSaveToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onToggleAutoSave), 0.52f
+        this, menu_selector(SettingsPopup::onToggleAutoSave), 0.50f
     );
     m_autoSaveToggle->toggle(g_autoSaveEnabled);
-    m_autoSaveToggle->setPosition({ 120.f, 73.f });
+    m_autoSaveToggle->setPosition({ 120.f, 66.f });
     menu->addChild(m_autoSaveToggle);
 
     auto intervalLbl = geode::Label::create("Interval (s):", "bigFont.fnt");
     intervalLbl->setAnchorPoint({ 1.f, 0.5f });
-    intervalLbl->setLimitLabelWidth(96.f, 0.31f, 0.18f);
-    intervalLbl->setPosition({ 238.f, 73.f });
+    intervalLbl->setLimitLabelWidth(96.f, 0.30f, 0.18f);
+    intervalLbl->setPosition({ 238.f, 66.f });
     m_tabContent->addChild(intervalLbl);
 
     m_autoSaveIntervalInput = TextInput::create(62.f, "180");
-    m_autoSaveIntervalInput->setPosition({ 264.f, 73.f });
-    m_autoSaveIntervalInput->setScale(0.56f);
+    m_autoSaveIntervalInput->setPosition({ 264.f, 66.f });
+    m_autoSaveIntervalInput->setScale(0.50f);
     m_autoSaveIntervalInput->setFilter("0123456789");
     m_autoSaveIntervalInput->setNumericMode(true);
     m_autoSaveIntervalInput->setString(std::to_string(g_autoSaveInterval));
@@ -303,75 +307,75 @@ void SettingsPopup::buildDisplayTab() {
 
     auto audioLbl = geode::Label::create("Play Audio:", "bigFont.fnt");
     audioLbl->setAnchorPoint({ 1.f, 0.5f });
-    audioLbl->setLimitLabelWidth(84.f, 0.31f, 0.18f);
-    audioLbl->setPosition({ 386.f, 73.f });
+    audioLbl->setLimitLabelWidth(84.f, 0.30f, 0.18f);
+    audioLbl->setPosition({ 386.f, 66.f });
     m_tabContent->addChild(audioLbl);
 
     m_playAudioToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onTogglePlayAudio), 0.52f
+        this, menu_selector(SettingsPopup::onTogglePlayAudio), 0.50f
     );
     m_playAudioToggle->toggle(g_playAudio);
-    m_playAudioToggle->setPosition({ 404.f, 73.f });
+    m_playAudioToggle->setPosition({ 404.f, 66.f });
     menu->addChild(m_playAudioToggle);
 
     // 底部第 2 排：Input Timeline | Count Labels | Show Timings
     auto timelineLbl = geode::Label::create("Input Timeline:", "bigFont.fnt");
     timelineLbl->setAnchorPoint({ 1.f, 0.5f });
-    timelineLbl->setLimitLabelWidth(96.f, 0.31f, 0.18f);
-    timelineLbl->setPosition({ 122.f, 52.f });
+    timelineLbl->setLimitLabelWidth(96.f, 0.30f, 0.18f);
+    timelineLbl->setPosition({ 122.f, 46.5f });
     m_tabContent->addChild(timelineLbl);
 
     m_timelineToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onToggleInputTimeline), 0.52f
+        this, menu_selector(SettingsPopup::onToggleInputTimeline), 0.50f
     );
     m_timelineToggle->toggle(g_showInputTimeline);
-    m_timelineToggle->setPosition({ 140.f, 52.f });
+    m_timelineToggle->setPosition({ 140.f, 46.5f });
     menu->addChild(m_timelineToggle);
 
     auto hudLabelsLbl = geode::Label::create("Count Labels:", "bigFont.fnt");
     hudLabelsLbl->setAnchorPoint({ 1.f, 0.5f });
-    hudLabelsLbl->setLimitLabelWidth(96.f, 0.31f, 0.18f);
-    hudLabelsLbl->setPosition({ 262.f, 52.f });
+    hudLabelsLbl->setLimitLabelWidth(96.f, 0.30f, 0.18f);
+    hudLabelsLbl->setPosition({ 262.f, 46.5f });
     m_tabContent->addChild(hudLabelsLbl);
 
     m_hudLabelsToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onToggleHudLabels), 0.52f
+        this, menu_selector(SettingsPopup::onToggleHudLabels), 0.50f
     );
     m_hudLabelsToggle->toggle(g_showHudLabels);
-    m_hudLabelsToggle->setPosition({ 280.f, 52.f });
+    m_hudLabelsToggle->setPosition({ 280.f, 46.5f });
     menu->addChild(m_hudLabelsToggle);
 
     auto timingsLbl = geode::Label::create("Show Timings:", "bigFont.fnt");
     timingsLbl->setAnchorPoint({ 1.f, 0.5f });
-    timingsLbl->setLimitLabelWidth(92.f, 0.31f, 0.18f);
-    timingsLbl->setPosition({ 386.f, 52.f });
+    timingsLbl->setLimitLabelWidth(92.f, 0.30f, 0.18f);
+    timingsLbl->setPosition({ 386.f, 46.5f });
     m_tabContent->addChild(timingsLbl);
 
     m_showTimingsToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onToggleShowTimings), 0.52f
+        this, menu_selector(SettingsPopup::onToggleShowTimings), 0.50f
     );
     m_showTimingsToggle->toggle(g_showTimings);
-    m_showTimingsToggle->setPosition({ 404.f, 52.f });
+    m_showTimingsToggle->setPosition({ 404.f, 46.5f });
     menu->addChild(m_showTimingsToggle);
 
     // 底部第 3 排：Show Notes | Reset Visuals
     auto notesLbl = geode::Label::create("Show Notes:", "bigFont.fnt");
     notesLbl->setAnchorPoint({ 1.f, 0.5f });
-    notesLbl->setLimitLabelWidth(96.f, 0.31f, 0.18f);
-    notesLbl->setPosition({ 122.f, 29.f });
+    notesLbl->setLimitLabelWidth(96.f, 0.30f, 0.18f);
+    notesLbl->setPosition({ 122.f, 26.5f });
     m_tabContent->addChild(notesLbl);
 
     m_showNotesToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onToggleShowNotes), 0.52f
+        this, menu_selector(SettingsPopup::onToggleShowNotes), 0.50f
     );
     m_showNotesToggle->toggle(g_showNotes);
-    m_showNotesToggle->setPosition({ 140.f, 29.f });
+    m_showNotesToggle->setPosition({ 140.f, 26.5f });
     menu->addChild(m_showNotesToggle);
 
     auto resetSpr = ButtonSprite::create("Reset Visuals", "goldFont.fnt", "GJ_button_05.png", 0.8f);
-    resetSpr->setScale(0.56f);
+    resetSpr->setScale(0.52f);
     auto resetBtn = CCMenuItemSpriteExtra::create(resetSpr, this, menu_selector(SettingsPopup::onResetVisuals));
-    resetBtn->setPosition({ 312.f, 29.f });
+    resetBtn->setPosition({ 312.f, 26.5f });
     menu->addChild(resetBtn);
 }
 
@@ -395,6 +399,7 @@ void SettingsPopup::onDisplaySliderChanged(CCObject*) {
     syncOne(m_precSpacingSlider, m_precSpacingInput, g_precLineSpacing, kPrecSpaceMin, kPrecSpaceMax, "{:.1f}");
     syncOne(m_timingsTextSlider, m_timingsTextInput, g_timingsTextScale, kTimingsTextMin, kTimingsTextMax, "{:.2f}");
     syncOne(m_noteTextSlider, m_noteTextInput, g_noteTextScale, kNoteTextMin, kNoteTextMax, "{:.2f}");
+    syncOne(m_timelineSpeedSlider, m_timelineSpeedInput, g_timelineSpeed, kTimelineSpeedMin, kTimelineSpeedMax, "{:.2f}");
 
     m_suppressCallbacks = false;
 
@@ -426,6 +431,8 @@ void SettingsPopup::onResetVisuals(CCObject*) {
         if (m_noteTextInput)     m_noteTextInput->setString(fmt::format("{:.2f}", g_noteTextScale));
         if (m_showTimingsToggle) m_showTimingsToggle->toggle(g_showTimings);
         if (m_showNotesToggle)   m_showNotesToggle->toggle(g_showNotes);
+        if (m_timelineSpeedSlider) { m_timelineSpeedSlider->setValue(toNorm(g_timelineSpeed, kTimelineSpeedMin, kTimelineSpeedMax)); m_timelineSpeedSlider->updateBar(); }
+        if (m_timelineSpeedInput)  m_timelineSpeedInput->setString(fmt::format("{:.2f}", g_timelineSpeed));
         m_suppressCallbacks = false;
     }
 }

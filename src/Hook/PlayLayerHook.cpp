@@ -1276,11 +1276,12 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_lastTimelineFrame = currentFrame;
         m_fields->m_lastTimelineRevision = rev;
 
-        // 水平可视窗口：左右各显示约 0.5 秒（按当前 TPS 自适应）
+        // 恒定滚动速度，默认 1.0x 等同于 240 TPS 下左右各 0.5 秒
         constexpr float kHalfWidth = 136.f;
         constexpr float kLineHeight = 24.f;
-        double visibleHalfFrames = std::max(30.0, g_macroFps * 0.5);
-        float pxPerFrame = kHalfWidth / static_cast<float>(visibleHalfFrames);
+        constexpr float kBasePxPerFrame = kHalfWidth / 120.f;
+        float pxPerFrame = kBasePxPerFrame * std::max(0.05f, g_timelineSpeed);
+        double visibleHalfFrames = static_cast<double>(kHalfWidth) / static_cast<double>(pxPerFrame);
 
         int minFrame = currentFrame - static_cast<int>(std::ceil(visibleHalfFrames));
         int maxFrame = currentFrame + static_cast<int>(std::ceil(visibleHalfFrames));

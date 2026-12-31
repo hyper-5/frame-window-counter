@@ -39,6 +39,7 @@ constexpr float DEFAULT_TIMINGS_TEXT_SCALE = 0.4f;  // 右上角 Timings 文字�
 constexpr float DEFAULT_NOTE_TEXT_SCALE = 0.45f;    // 右上角 Note 文字缩放
 constexpr bool DEFAULT_SHOW_TIMINGS = true;         // 默认开启 Show Timings
 constexpr bool DEFAULT_SHOW_NOTES = true;           // 默认开启 Show Notes
+constexpr float DEFAULT_TIMELINE_SPEED = 1.0f; // 时间轴滚动速度倍率
 
 inline void stopAlertAnimation(FLAlertLayer* alert) {
     if (!alert) return;

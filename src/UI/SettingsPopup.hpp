@@ -55,6 +55,8 @@ protected:
     geode::TextInput* m_noteTextInput = nullptr;
     CCMenuItemToggler* m_showTimingsToggle = nullptr;
     CCMenuItemToggler* m_showNotesToggle = nullptr;
+    Slider* m_timelineSpeedSlider = nullptr;
+    geode::TextInput* m_timelineSpeedInput = nullptr;
 
     // --- Labels Tab ---
     geode::ScrollLayer* m_labelScrollLayer = nullptr;
