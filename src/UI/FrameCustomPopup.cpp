@@ -91,7 +91,7 @@ bool FrameCustomPopup::init(std::string const& actionKey, std::function<void()> 
     m_mainLayer->addChild(m_nameInput, 1);
 
     // 2. Note 多行输入框（直接框内着色）
-    auto noteLbl = geode::Label::create("Note (Top-Right):", "bigFont.fnt");
+    auto noteLbl = geode::Label::create("Note:", "bigFont.fnt");
     noteLbl->setAnchorPoint({ 0.f, 0.5f });
     noteLbl->setScale(0.35f);
     noteLbl->setPosition({ 30.f, 128.f });

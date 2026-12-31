@@ -271,24 +271,24 @@ void SettingsPopup::buildDisplayTab() {
     auto autoSaveLbl = geode::Label::create("Auto-Save:", "bigFont.fnt");
     autoSaveLbl->setAnchorPoint({ 1.f, 0.5f });
     autoSaveLbl->setLimitLabelWidth(84.f, 0.30f, 0.18f);
-    autoSaveLbl->setPosition({ 102.f, 66.f });
+    autoSaveLbl->setPosition({ 122.f, 66.f });
     m_tabContent->addChild(autoSaveLbl);
 
     m_autoSaveToggle = CCMenuItemToggler::createWithStandardSprites(
         this, menu_selector(SettingsPopup::onToggleAutoSave), 0.50f
     );
     m_autoSaveToggle->toggle(g_autoSaveEnabled);
-    m_autoSaveToggle->setPosition({ 120.f, 66.f });
+    m_autoSaveToggle->setPosition({ 140.f, 66.f });
     menu->addChild(m_autoSaveToggle);
 
     auto intervalLbl = geode::Label::create("Interval (s):", "bigFont.fnt");
     intervalLbl->setAnchorPoint({ 1.f, 0.5f });
     intervalLbl->setLimitLabelWidth(96.f, 0.30f, 0.18f);
-    intervalLbl->setPosition({ 238.f, 66.f });
+    intervalLbl->setPosition({ 262.f, 66.f });
     m_tabContent->addChild(intervalLbl);
 
     m_autoSaveIntervalInput = TextInput::create(62.f, "180");
-    m_autoSaveIntervalInput->setPosition({ 264.f, 66.f });
+    m_autoSaveIntervalInput->setPosition({ 284.f, 66.f });
     m_autoSaveIntervalInput->setScale(0.50f);
     m_autoSaveIntervalInput->setFilter("0123456789");
     m_autoSaveIntervalInput->setNumericMode(true);
@@ -342,7 +342,7 @@ void SettingsPopup::buildDisplayTab() {
         this, menu_selector(SettingsPopup::onToggleHudLabels), 0.50f
     );
     m_hudLabelsToggle->toggle(g_showHudLabels);
-    m_hudLabelsToggle->setPosition({ 280.f, 46.5f });
+    m_hudLabelsToggle->setPosition({ 283.f, 46.5f });
     menu->addChild(m_hudLabelsToggle);
 
     auto timingsLbl = geode::Label::create("Show Timings:", "bigFont.fnt");
