@@ -130,3 +130,38 @@ inline void applyRichTextToLabel(
         }
     }
 }
+
+inline cocos2d::CCNode* createPencilIconNode(bool highlighted = false) {
+    auto container = cocos2d::CCNode::create();
+    container->ignoreAnchorPointForPosition(false);
+    container->setAnchorPoint({ 0.5f, 0.5f });
+    container->setContentSize({ 20.f, 20.f });
+
+    auto draw = cocos2d::CCDrawNode::create();
+    draw->setPosition({ 10.f, 10.f });
+    draw->setRotation(-45.f);
+
+    const cocos2d::ccColor4F black = { 0.f, 0.f, 0.f, 1.f };
+    const cocos2d::ccColor4F bodyColor = highlighted
+        ? cocos2d::ccColor4F{ 0.28f, 0.92f, 1.f, 1.f }   // 已自定义：亮青色
+    : cocos2d::ccColor4F{ 1.f, 0.78f, 0.16f, 1.f };  // 默认：金黄色
+    const cocos2d::ccColor4F woodColor = { 0.95f, 0.80f, 0.58f, 1.f };
+    const cocos2d::ccColor4F metalColor = { 0.82f, 0.84f, 0.88f, 1.f };
+    const cocos2d::ccColor4F eraserColor = { 0.96f, 0.50f, 0.60f, 1.f };
+    const cocos2d::ccColor4F tipColor = { 0.18f, 0.18f, 0.20f, 1.f };
+
+    cocos2d::CCPoint body[4] = { { -3.5f, -2.4f }, { 4.5f, -2.4f }, { 4.5f, 2.4f }, { -3.5f, 2.4f } };
+    cocos2d::CCPoint metal[4] = { {  4.5f, -2.4f }, { 6.0f, -2.4f }, { 6.0f, 2.4f }, {  4.5f, 2.4f } };
+    cocos2d::CCPoint eraser[4] = { {  6.0f, -2.4f }, { 8.0f, -2.4f }, { 8.0f, 2.4f }, {  6.0f, 2.4f } };
+    cocos2d::CCPoint wood[4] = { { -6.0f, -1.1f }, { -3.5f, -2.4f }, { -3.5f, 2.4f }, { -6.0f, 1.1f } };
+    cocos2d::CCPoint tip[3] = { { -8.2f,  0.f  }, { -6.0f, -1.1f }, { -6.0f, 1.1f } };
+
+    draw->drawPolygon(body, 4, bodyColor, 0.8f, black);
+    draw->drawPolygon(metal, 4, metalColor, 0.8f, black);
+    draw->drawPolygon(eraser, 4, eraserColor, 0.8f, black);
+    draw->drawPolygon(wood, 4, woodColor, 0.8f, black);
+    draw->drawPolygon(tip, 3, tipColor, 0.7f, black);
+
+    container->addChild(draw);
+    return container;
+}

@@ -6,11 +6,14 @@
 #endif
 
 #include <Geode/modify/PauseLayer.hpp>
+#include <Geode/ui/ColorPickPopup.hpp>
 #include "../Data/State.hpp"
 #include "../Common.hpp"
 #include "../UI/AddFramePopup.hpp"
 #include "../UI/FrameActionPopup.hpp"
 #include "../UI/SettingsPopup.hpp"
+#include "../UI/FrameCustomPopup.hpp"
+#include "../UI/LabelDetailPopup.hpp"
 
 using namespace geode::prelude;
 
@@ -45,9 +48,15 @@ static void toggleModPopups(CCScene* scene) {
         for (int i = children->count() - 1; i >= 0; i--) {
             auto child = static_cast<CCNode*>(children->objectAtIndex(i));
 
-            if (typeinfo_cast<AddFramePopup*>(child) ||
+            if (auto settings = typeinfo_cast<SettingsPopup*>(child)) {
+                settings->instantClose();
+                closedAny = true;
+            }
+            else if (typeinfo_cast<AddFramePopup*>(child) ||
                 typeinfo_cast<FrameActionPopup*>(child) ||
-                typeinfo_cast<SettingsPopup*>(child)) {
+                typeinfo_cast<FrameCustomPopup*>(child) ||
+                typeinfo_cast<LabelDetailPopup*>(child)||
+                typeinfo_cast<geode::ColorPickPopup*>(child)) {
                 child->removeFromParentAndCleanup(true);
                 closedAny = true;
             }

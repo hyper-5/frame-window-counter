@@ -3,6 +3,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/Label.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
 
 enum class SettingsTab {
     Display = 0,
@@ -56,24 +57,7 @@ protected:
     CCMenuItemToggler* m_showNotesToggle = nullptr;
 
     // --- Labels Tab ---
-    geode::TextInput* m_labelIdInput = nullptr;
-    geode::TextInput* m_labelMinInput = nullptr;
-    geode::TextInput* m_labelMaxInput = nullptr;
-    geode::TextInput* m_labelTextInput = nullptr;
-    geode::TextInput* m_labelAudioInput = nullptr;
-    geode::Label* m_labelMinLbl = nullptr;
-    geode::Label* m_labelMaxLbl = nullptr;
-    CCMenuItemToggler* m_labelIfToggle = nullptr;
-    CCMenuItemToggler* m_labelHudToggle = nullptr;
-    cocos2d::CCSprite* m_labelColorSprite = nullptr;
-    cocos2d::ccColor4F m_labelCurrentColor = { 1.f, 1.f, 1.f, 1.f };
-    bool m_labelCurrentUseIF = false;
-    bool m_labelCurrentShowInHud = false;
-    std::string m_labelMinWinStr;
-    std::string m_labelMaxWinStr;
-    std::string m_labelMinIFStr;
-    std::string m_labelMaxIFStr;
-    int m_lastLabelId = 0;
+    geode::ScrollLayer* m_labelScrollLayer = nullptr;
 
     // --- Precision Tab ---
     geode::Label* m_calcBtnLabel = nullptr;
@@ -109,14 +93,13 @@ protected:
     void onToggleShowNotes(cocos2d::CCObject* sender);
 
     // Labels Tab 回调
-    void loadLabelPreset();
-    void saveLabelPreset();
-    void onLabelPrevId(cocos2d::CCObject* sender);
-    void onLabelNextId(cocos2d::CCObject* sender);
-    void onLabelIFToggle(cocos2d::CCObject* sender);
-    void onLabelHudToggle(cocos2d::CCObject* sender);
-    void onLabelColorBtn(cocos2d::CCObject* sender);
-    void onLabelBrowseAudio(cocos2d::CCObject* sender);
+    void rebuildLabelList(bool preserveScroll = false);
+    void onLabelMoveUp(cocos2d::CCObject* sender);
+    void onLabelMoveDown(cocos2d::CCObject* sender);
+    void onLabelCustomize(cocos2d::CCObject* sender);
+    void onLabelToggleHud(cocos2d::CCObject* sender);
+    void onLabelDelete(cocos2d::CCObject* sender);
+    void onLabelAdd(cocos2d::CCObject* sender);
     void onLabelResetAll(cocos2d::CCObject* sender);
 
     // Precision Tab 回调

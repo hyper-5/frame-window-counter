@@ -3,8 +3,8 @@
 #include "../Data/State.hpp"
 #include "../Common.hpp"
 #if defined(GEODE_IS_MOBILE)
-#include "../UI/MobileExportPopup.hpp"
-#include "../UI/MobileImportPopup.hpp"
+#include "../UI/Mobile/MobileExportPopup.hpp"
+#include "../UI/Mobile/MobileImportPopup.hpp"
 #endif
 #include <slc/slc.hpp>
 #include <gdr/gdr.hpp>

@@ -150,23 +150,33 @@ void loadModData() {
     g_showTimings = Mod::get()->getSavedValue<bool>("visual-show-timings", DEFAULT_SHOW_TIMINGS);
     g_showNotes = Mod::get()->getSavedValue<bool>("visual-show-notes", DEFAULT_SHOW_NOTES);
 
-    for (int i = 0; i <= 99; i++) {
-        std::string key = std::to_string(i);
-        if (!g_labelPresets.contains(key)) {
-            LabelPreset p;
-            p.id = i;
-            p.useIF = false;
-            p.minWindowStr = "";
-            p.maxWindowStr = "";
-            p.minIFStr = "";
-            p.maxIFStr = "";
-            p.text = std::to_string(i);
-            p.audioPath = "";
-            p.color = { 1.f, 1.f, 1.f, 1.f };
-            p.showInHud = false;
-            p.updateBounds();
-            g_labelPresets[key] = p;
+    if (!Mod::get()->getSavedValue<bool>("label-presets-migrated-v3", false)) {
+        for (auto it = g_labelPresets.begin(); it != g_labelPresets.end(); ) {
+            const auto& p = it->second;
+            bool isDefaultWhite =
+                std::abs(p.color.r - 1.f) < 1e-3f &&
+                std::abs(p.color.g - 1.f) < 1e-3f &&
+                std::abs(p.color.b - 1.f) < 1e-3f &&
+                std::abs(p.color.a - 1.f) < 1e-3f;
+            bool isUntouchedDummy =
+                !p.showInHud &&
+                !p.useIF &&
+                p.minWindowStr.empty() &&
+                p.maxWindowStr.empty() &&
+                p.minIFStr.empty() &&
+                p.maxIFStr.empty() &&
+                p.audioPath.empty() &&
+                p.text == std::to_string(p.id) &&
+                isDefaultWhite;
+            if (isUntouchedDummy) {
+                it = g_labelPresets.erase(it);
+            }
+            else {
+                ++it;
+            }
         }
+        Mod::get()->setSavedValue("label-presets-v2", g_labelPresets);
+        Mod::get()->setSavedValue("label-presets-migrated-v3", true);
     }
 }
 

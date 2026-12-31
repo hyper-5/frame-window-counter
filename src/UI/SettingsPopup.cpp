@@ -3,15 +3,9 @@
 #include "../Math/Calculator.hpp"
 #include "../Common.hpp"
 #include "../Audio/SoundManager.hpp"
-#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
-#include "MobileAudioPickerPopup.hpp"
-#endif
-#include <Geode/ui/ColorPickPopup.hpp>
-#include <Geode/utils/file.hpp>
-#include <Geode/utils/async.hpp>
+#include "LabelDetailPopup.hpp"
 #include <algorithm>
 #include <cmath>
-#include <optional>
 
 using namespace geode::prelude;
 
@@ -108,16 +102,7 @@ void SettingsPopup::clearTabPointers() {
     m_autoSaveIntervalInput = nullptr;
     m_playAudioToggle = nullptr;
 
-    m_labelIdInput = nullptr;
-    m_labelMinInput = nullptr;
-    m_labelMaxInput = nullptr;
-    m_labelTextInput = nullptr;
-    m_labelAudioInput = nullptr;
-    m_labelMinLbl = nullptr;
-    m_labelMaxLbl = nullptr;
-    m_labelIfToggle = nullptr;
-    m_labelHudToggle = nullptr;
-    m_labelColorSprite = nullptr;
+    m_labelScrollLayer = nullptr;
 
     m_calcBtnLabel = nullptr;
 
@@ -498,373 +483,407 @@ void SettingsPopup::onTogglePlayAudio(CCObject* sender) {
     }
 }
 
+namespace {
+    // 限制仅在 ScrollLayer 视口内响应点击，防止滚出视口的行误触
+    class LabelClippedMenu : public CCMenu {
+    public:
+        CCNode* m_clipTarget = nullptr;
+
+        static LabelClippedMenu* create(CCNode* clipTarget) {
+            auto ret = new LabelClippedMenu();
+            if (ret && ret->init()) {
+                ret->m_clipTarget = clipTarget;
+                ret->autorelease();
+                return ret;
+            }
+            CC_SAFE_DELETE(ret);
+            return nullptr;
+        }
+
+        bool ccTouchBegan(CCTouch* touch, CCEvent* event) override {
+            if (m_clipTarget) {
+                CCPoint localPt = m_clipTarget->convertTouchToNodeSpace(touch);
+                CCRect bounds = { 0, 0, m_clipTarget->getContentSize().width, m_clipTarget->getContentSize().height };
+                if (!bounds.containsPoint(localPt)) return false;
+            }
+            return CCMenu::ccTouchBegan(touch, event);
+        }
+    };
+
+    CCNode* createArrowIcon(bool up, bool enabled) {
+        auto container = CCNode::create();
+        container->ignoreAnchorPointForPosition(false);
+        container->setAnchorPoint({ 0.5f, 0.5f });
+        container->setContentSize({ 16.f, 16.f });
+
+        auto draw = CCDrawNode::create();
+        draw->setPosition({ 8.f, 8.f });
+        ccColor4F fill = enabled
+            ? ccColor4F{ 1.f, 1.f, 1.f, 0.95f }
+        : ccColor4F{ 0.55f, 0.55f, 0.55f, 0.4f };
+
+        CCPoint verts[3];
+        if (up) {
+            verts[0] = CCPoint{ 0.f, 4.2f };
+            verts[1] = CCPoint{ -4.6f, -3.2f };
+            verts[2] = CCPoint{ 4.6f, -3.2f };
+        }
+        else {
+            verts[0] = CCPoint{ 0.f, -4.2f };
+            verts[1] = CCPoint{ -4.6f, 3.2f };
+            verts[2] = CCPoint{ 4.6f, 3.2f };
+        }
+        draw->drawPolygon(verts, 3, fill, 0.f, { 0.f, 0.f, 0.f, 0.f });
+        container->addChild(draw);
+        return container;
+    }
+
+    std::vector<int> getSortedLabelIds() {
+        std::vector<int> ids;
+        ids.reserve(g_labelPresets.size());
+        for (const auto& [k, p] : g_labelPresets) {
+            ids.push_back(p.id);
+        }
+        std::sort(ids.begin(), ids.end());
+        return ids;
+    }
+
+    bool reindexLabelPresets() {
+        std::vector<LabelPreset> list;
+        list.reserve(g_labelPresets.size());
+        for (const auto& [k, p] : g_labelPresets) {
+            list.push_back(p);
+        }
+        std::sort(list.begin(), list.end(), [](const LabelPreset& a, const LabelPreset& b) {
+            return a.id < b.id;
+            });
+
+        bool changed = false;
+        std::map<std::string, LabelPreset> rebuilt;
+        for (size_t i = 0; i < list.size(); ++i) {
+            int newId = static_cast<int>(i);
+            std::string newKey = std::to_string(newId);
+            auto it = g_labelPresets.find(newKey);
+            if (list[i].id != newId || it == g_labelPresets.end() || it->second.id != newId) {
+                changed = true;
+            }
+            list[i].id = newId;
+            rebuilt[newKey] = list[i];
+        }
+
+        if (changed || rebuilt.size() != g_labelPresets.size()) {
+            g_labelPresets = std::move(rebuilt);
+            return true;
+        }
+        return false;
+    }
+}
+
 // Tab 2: Labels
 void SettingsPopup::buildLabelsTab() {
     float centerX = m_mainLayer->getContentSize().width / 2.f;
-    auto menu = CCMenu::create();
-    menu->setPosition({ 0.f, 0.f });
-    m_tabContent->addChild(menu);
 
-    // 第一行：ID (< [input] >) | I/F 开关 | Show HUD 开关
-    auto idLbl = geode::Label::create("ID:", "bigFont.fnt");
-    idLbl->setScale(0.38f);
-    idLbl->setPosition({ 48.f, 198.f });
-    m_tabContent->addChild(idLbl);
+    m_labelScrollLayer = ScrollLayer::create({ 404.f, 164.f });
+    m_labelScrollLayer->ignoreAnchorPointForPosition(false);
+    m_labelScrollLayer->setAnchorPoint({ 0.f, 0.f });
+    m_labelScrollLayer->setPosition({ centerX - 202.f, 54.f });
+    m_tabContent->addChild(m_labelScrollLayer, 1);
 
-    auto prevSpr = CCSprite::createWithSpriteFrameName("edit_leftBtn_001.png");
-    prevSpr->setScale(0.42f);
-    auto prevBtn = CCMenuItemSpriteExtra::create(prevSpr, this, menu_selector(SettingsPopup::onLabelPrevId));
-    prevBtn->setPosition({ 76.f, 198.f });
-    menu->addChild(prevBtn);
+    auto bottomMenu = CCMenu::create();
+    bottomMenu->setPosition({ 0.f, 0.f });
+    m_tabContent->addChild(bottomMenu, 2);
 
-    m_labelIdInput = TextInput::create(52.f, "0");
-    m_labelIdInput->setPosition({ 112.f, 198.f });
-    m_labelIdInput->setScale(0.8f);
-    m_labelIdInput->setFilter("0123456789");
-    m_labelIdInput->setNumericMode(true);
-    m_labelIdInput->setString(std::to_string(m_lastLabelId));
-    m_labelIdInput->setCallback([this](std::string const& text) {
-        if (m_suppressCallbacks || text.empty()) return;
-        try { m_lastLabelId = std::clamp(std::stoi(text), 0, 99); }
-        catch (...) {}
-        this->loadLabelPreset();
-        });
-    m_tabContent->addChild(m_labelIdInput);
+    auto addSpr = ButtonSprite::create("+ Add Label", "goldFont.fnt", "GJ_button_01.png", 0.8f);
+    addSpr->setScale(0.56f);
+    auto addBtn = CCMenuItemSpriteExtra::create(addSpr, this, menu_selector(SettingsPopup::onLabelAdd));
+    addBtn->setPosition({ centerX - 92.f, 32.f });
+    bottomMenu->addChild(addBtn);
 
-    auto nextSpr = CCSprite::createWithSpriteFrameName("edit_rightBtn_001.png");
-    nextSpr->setScale(0.42f);
-    auto nextBtn = CCMenuItemSpriteExtra::create(nextSpr, this, menu_selector(SettingsPopup::onLabelNextId));
-    nextBtn->setPosition({ 148.f, 198.f });
-    menu->addChild(nextBtn);
-
-    auto ifLbl = geode::Label::create("I/F:", "bigFont.fnt");
-    ifLbl->setScale(0.36f);
-    ifLbl->setPosition({ 200.f, 198.f });
-    m_tabContent->addChild(ifLbl);
-
-    m_labelIfToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onLabelIFToggle), 0.62f
-    );
-    m_labelIfToggle->setPosition({ 232.f, 198.f });
-    menu->addChild(m_labelIfToggle);
-
-    auto hudLbl = geode::Label::create("Show HUD:", "bigFont.fnt");
-    hudLbl->setScale(0.36f);
-    hudLbl->setPosition({ 328.f, 198.f });
-    m_tabContent->addChild(hudLbl);
-
-    m_labelHudToggle = CCMenuItemToggler::createWithStandardSprites(
-        this, menu_selector(SettingsPopup::onLabelHudToggle), 0.62f
-    );
-    m_labelHudToggle->setPosition({ 392.f, 198.f });
-    menu->addChild(m_labelHudToggle);
-
-    // 第二行：Min / Max 与 Color
-    m_labelMinLbl = geode::Label::create("Min Win:", "bigFont.fnt");
-    m_labelMinLbl->setAnchorPoint({ 1.f, 0.5f });
-    m_labelMinLbl->setScale(0.35f);
-    m_labelMinLbl->setPosition({ 94.f, 158.f });
-    m_tabContent->addChild(m_labelMinLbl);
-
-    m_labelMinInput = TextInput::create(70.f, "0");
-    m_labelMinInput->setPosition({ 134.f, 158.f });
-    m_labelMinInput->setScale(0.8f);
-    m_labelMinInput->setFilter("0123456789./");
-    m_labelMinInput->setNumericMode(true);
-    m_labelMinInput->setCallback([this](std::string const& text) {
-        if (m_suppressCallbacks) return;
-        if (m_labelCurrentUseIF) m_labelMinIFStr = text;
-        else m_labelMinWinStr = text;
-        this->saveLabelPreset();
-        });
-    m_tabContent->addChild(m_labelMinInput);
-
-    m_labelMaxLbl = geode::Label::create("Max Win:", "bigFont.fnt");
-    m_labelMaxLbl->setAnchorPoint({ 1.f, 0.5f });
-    m_labelMaxLbl->setScale(0.35f);
-    m_labelMaxLbl->setPosition({ 242.f, 158.f });
-    m_tabContent->addChild(m_labelMaxLbl);
-
-    m_labelMaxInput = TextInput::create(74.f, "999999");
-    m_labelMaxInput->setPosition({ 284.f, 158.f });
-    m_labelMaxInput->setScale(0.8f);
-    m_labelMaxInput->setFilter("0123456789./");
-    m_labelMaxInput->setNumericMode(true);
-    m_labelMaxInput->setCallback([this](std::string const& text) {
-        if (m_suppressCallbacks) return;
-        if (m_labelCurrentUseIF) m_labelMaxIFStr = text;
-        else m_labelMaxWinStr = text;
-        this->saveLabelPreset();
-        });
-    m_tabContent->addChild(m_labelMaxInput);
-
-    auto colorLbl = geode::Label::create("Color:", "bigFont.fnt");
-    colorLbl->setScale(0.35f);
-    colorLbl->setPosition({ 358.f, 158.f });
-    m_tabContent->addChild(colorLbl);
-
-    m_labelColorSprite = CCSprite::createWithSpriteFrameName("GJ_colorBtn_001.png");
-    auto colorWrapper = CCNode::create();
-    colorWrapper->setContentSize(m_labelColorSprite->getContentSize());
-    m_labelColorSprite->setPosition(colorWrapper->getContentSize() / 2.f);
-    colorWrapper->addChild(m_labelColorSprite);
-    colorWrapper->setScale(0.6f);
-
-    auto colorBtn = CCMenuItemSpriteExtra::create(colorWrapper, this, menu_selector(SettingsPopup::onLabelColorBtn));
-    colorBtn->setPosition({ 402.f, 158.f });
-    menu->addChild(colorBtn);
-
-    // 第三行：HUD Text
-    auto txtLbl = geode::Label::create("HUD Text:", "bigFont.fnt");
-    txtLbl->setAnchorPoint({ 1.f, 0.5f });
-    txtLbl->setScale(0.35f);
-    txtLbl->setPosition({ 102.f, 118.f });
-    m_tabContent->addChild(txtLbl);
-
-    m_labelTextInput = TextInput::create(300.f, "HUD Display Text");
-    m_labelTextInput->setPosition({ 262.f, 118.f });
-    m_labelTextInput->setScale(0.85f);
-    m_labelTextInput->setFilter(kAsciiFilter);
-    m_labelTextInput->setCallback([this](std::string const&) {
-        if (!m_suppressCallbacks) this->saveLabelPreset();
-        });
-    m_tabContent->addChild(m_labelTextInput);
-
-    // 第四行：Audio Path + Browse
-    auto audioLbl = geode::Label::create("Audio:", "bigFont.fnt");
-    audioLbl->setAnchorPoint({ 1.f, 0.5f });
-    audioLbl->setScale(0.35f);
-    audioLbl->setPosition({ 102.f, 78.f });
-    m_tabContent->addChild(audioLbl);
-
-    m_labelAudioInput = TextInput::create(220.f, "Audio Path");
-    m_labelAudioInput->setPosition({ 220.f, 78.f });
-    m_labelAudioInput->setScale(0.85f);
-    m_labelAudioInput->setFilter(kAsciiFilter);
-    m_labelAudioInput->setCallback([this](std::string const&) {
-        if (!m_suppressCallbacks) this->saveLabelPreset();
-        });
-    m_tabContent->addChild(m_labelAudioInput);
-
-    auto browseSpr = ButtonSprite::create("Browse");
-    browseSpr->setScale(0.62f);
-    auto browseBtn = CCMenuItemSpriteExtra::create(browseSpr, this, menu_selector(SettingsPopup::onLabelBrowseAudio));
-    browseBtn->setPosition({ 374.f, 78.f });
-    menu->addChild(browseBtn);
-
-    // 第五行：Reset All
     auto resetSpr = ButtonSprite::create("Reset All Labels", "goldFont.fnt", "GJ_button_05.png", 0.8f);
-    resetSpr->setScale(0.58f);
+    resetSpr->setScale(0.56f);
     auto resetBtn = CCMenuItemSpriteExtra::create(resetSpr, this, menu_selector(SettingsPopup::onLabelResetAll));
-    resetBtn->setPosition({ centerX, 34.f });
-    menu->addChild(resetBtn);
+    resetBtn->setPosition({ centerX + 92.f, 32.f });
+    bottomMenu->addChild(resetBtn);
 
-    loadLabelPreset();
+    if (reindexLabelPresets()) {
+        saveSettings();
+        triggerHUDRefresh();
+    }
+    rebuildLabelList(false);
 }
 
-void SettingsPopup::onLabelPrevId(CCObject*) {
-    m_lastLabelId = std::max(0, m_lastLabelId - 1);
-    m_suppressCallbacks = true;
-    if (m_labelIdInput) m_labelIdInput->setString(std::to_string(m_lastLabelId));
-    m_suppressCallbacks = false;
-    loadLabelPreset();
-}
+void SettingsPopup::rebuildLabelList(bool preserveScroll) {
+    if (!m_labelScrollLayer || !m_labelScrollLayer->m_contentLayer) return;
 
-void SettingsPopup::onLabelNextId(CCObject*) {
-    m_lastLabelId = std::min(99, m_lastLabelId + 1);
-    m_suppressCallbacks = true;
-    if (m_labelIdInput) m_labelIdInput->setString(std::to_string(m_lastLabelId));
-    m_suppressCallbacks = false;
-    loadLabelPreset();
-}
+    auto* content = m_labelScrollLayer->m_contentLayer;
+    float savedY = content->getPositionY();
+    content->removeAllChildrenWithCleanup(true);
 
-void SettingsPopup::loadLabelPreset() {
-    std::string idStr = m_labelIdInput ? m_labelIdInput->getString() : std::to_string(m_lastLabelId);
-    if (idStr.empty()) return;
+    auto ids = getSortedLabelIds();
+    float viewH = m_labelScrollLayer->getContentHeight();
+    constexpr float rowH = 34.f;
+    float contentH = std::max(viewH, static_cast<float>(ids.size()) * rowH);
+    content->setContentSize({ 404.f, contentH });
 
-    m_suppressCallbacks = true;
-    if (g_labelPresets.contains(idStr)) {
-        auto& p = g_labelPresets[idStr];
-        m_labelCurrentUseIF = p.useIF;
-        if (m_labelIfToggle) m_labelIfToggle->toggle(m_labelCurrentUseIF);
+    if (ids.empty()) {
+        auto emptyLbl = geode::Label::create("No labels yet. Click '+ Add Label' to create one.", "bigFont.fnt");
+        emptyLbl->setScale(0.32f);
+        emptyLbl->setColor({ 180, 180, 180 });
+        emptyLbl->setPosition({ 202.f, viewH / 2.f });
+        content->addChild(emptyLbl);
+        m_labelScrollLayer->moveToTop();
+        return;
+    }
 
-        m_labelMinWinStr = p.minWindowStr;
-        m_labelMaxWinStr = p.maxWindowStr;
-        m_labelMinIFStr = p.minIFStr;
-        m_labelMaxIFStr = p.maxIFStr;
+    float curY = contentH - rowH / 2.f;
 
-        if (m_labelCurrentUseIF) {
-            if (m_labelMinLbl) m_labelMinLbl->setString("Min I/F:");
-            if (m_labelMaxLbl) m_labelMaxLbl->setString("Max I/F:");
-            if (m_labelMinInput) m_labelMinInput->setString(p.minIFStr);
-            if (m_labelMaxInput) m_labelMaxInput->setString(p.maxIFStr);
+    for (size_t i = 0; i < ids.size(); ++i) {
+        int id = ids[i];
+        std::string idStr = std::to_string(id);
+        auto it = g_labelPresets.find(idStr);
+        if (it == g_labelPresets.end()) continue;
+        const auto& preset = it->second;
+
+        auto cell = CCNode::create();
+        cell->ignoreAnchorPointForPosition(false);
+        cell->setAnchorPoint({ 0.5f, 0.5f });
+        cell->setContentSize({ 396.f, 32.f });
+        cell->setPosition({ 202.f, curY });
+        curY -= rowH;
+
+        auto bg = CCScale9Sprite::create("square02_small.png");
+        bg->setContentSize({ 396.f, 30.f });
+        bg->setOpacity(105);
+        bg->setPosition({ 198.f, 16.f });
+        cell->addChild(bg, 0);
+
+        ccColor3B labelCol = {
+            static_cast<GLubyte>(std::clamp(preset.color.r, 0.f, 1.f) * 255.f),
+            static_cast<GLubyte>(std::clamp(preset.color.g, 0.f, 1.f) * 255.f),
+            static_cast<GLubyte>(std::clamp(preset.color.b, 0.f, 1.f) * 255.f)
+        };
+
+        // 1. ID
+        auto idLbl = geode::Label::create(std::to_string(id), "bigFont.fnt");
+        idLbl->setLimitLabelWidth(24.f, 0.36f, 0.2f);
+        idLbl->setPosition({ 18.f, 16.f });
+        idLbl->setColor(labelCol);
+        cell->addChild(idLbl, 1);
+
+        // 2. Frame Window: min-max（或 I/F: min-max），颜色与标签一致
+        std::string rangeText;
+        if (preset.useIF) {
+            std::string minS = preset.minIFStr.empty() ? "1" : preset.minIFStr;
+            std::string maxS = preset.maxIFStr.empty() ? "999999" : preset.maxIFStr;
+            rangeText = fmt::format("I/F: {}-{}", minS, maxS);
         }
         else {
-            if (m_labelMinLbl) m_labelMinLbl->setString("Min Win:");
-            if (m_labelMaxLbl) m_labelMaxLbl->setString("Max Win:");
-            if (m_labelMinInput) m_labelMinInput->setString(p.minWindowStr);
-            if (m_labelMaxInput) m_labelMaxInput->setString(p.maxWindowStr);
+            std::string minS = preset.minWindowStr.empty() ? "0" : preset.minWindowStr;
+            std::string maxS = preset.maxWindowStr.empty() ? "999999" : preset.maxWindowStr;
+            rangeText = fmt::format("Frame Window: {}-{}", minS, maxS);
         }
 
-        if (m_labelTextInput) m_labelTextInput->setString(p.text);
-        if (m_labelAudioInput) m_labelAudioInput->setString(p.audioPath);
+        auto rangeLbl = geode::Label::create(rangeText, "bigFont.fnt");
+        rangeLbl->setAnchorPoint({ 0.f, 0.5f });
+        rangeLbl->setLimitLabelWidth(188.f, 0.33f, 0.16f);
+        rangeLbl->setPosition({ 36.f, 16.f });
+        rangeLbl->setColor(labelCol);
+        cell->addChild(rangeLbl, 1);
 
-        m_labelCurrentColor = p.color;
-        if (m_labelColorSprite) {
-            m_labelColorSprite->setColor({
-                static_cast<GLubyte>(p.color.r * 255),
-                static_cast<GLubyte>(p.color.g * 255),
-                static_cast<GLubyte>(p.color.b * 255)
-                });
-            m_labelColorSprite->setOpacity(static_cast<GLubyte>(p.color.a * 255));
-        }
+        auto menu = LabelClippedMenu::create(m_labelScrollLayer);
+        menu->setPosition({ 0.f, 0.f });
+        cell->addChild(menu, 2);
 
-        m_labelCurrentShowInHud = p.showInHud;
-        if (m_labelHudToggle) m_labelHudToggle->toggle(m_labelCurrentShowInHud);
+        // 3. 上移 / 下移按钮
+        bool canUp = (i > 0);
+        auto upBtn = CCMenuItemSpriteExtra::create(
+            createArrowIcon(true, canUp),
+            this,
+            menu_selector(SettingsPopup::onLabelMoveUp)
+        );
+        upBtn->setTag(id);
+        upBtn->setEnabled(canUp);
+        upBtn->setPosition({ 242.f, 16.f });
+        menu->addChild(upBtn);
+
+        bool canDown = (i + 1 < ids.size());
+        auto downBtn = CCMenuItemSpriteExtra::create(
+            createArrowIcon(false, canDown),
+            this,
+            menu_selector(SettingsPopup::onLabelMoveDown)
+        );
+        downBtn->setTag(id);
+        downBtn->setEnabled(canDown);
+        downBtn->setPosition({ 266.f, 16.f });
+        menu->addChild(downBtn);
+
+        // 4. 铅笔自定义按钮（进入详细设置）
+        auto customBtn = CCMenuItemSpriteExtra::create(
+            createPencilIconNode(),
+            this,
+            menu_selector(SettingsPopup::onLabelCustomize)
+        );
+        customBtn->setTag(id);
+        customBtn->setPosition({ 298.f, 16.f });
+        menu->addChild(customBtn);
+
+        // 5. Show in HUD 开关
+        auto hudToggle = CCMenuItemToggler::createWithStandardSprites(
+            this,
+            menu_selector(SettingsPopup::onLabelToggleHud),
+            0.56f
+        );
+        hudToggle->setTag(id);
+        hudToggle->toggle(preset.showInHud);
+        hudToggle->setPosition({ 334.f, 16.f });
+        menu->addChild(hudToggle);
+
+        // 6. 删除按钮
+        auto delSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
+        delSpr->setScale(0.5f);
+        auto delBtn = CCMenuItemSpriteExtra::create(
+            delSpr,
+            this,
+            menu_selector(SettingsPopup::onLabelDelete)
+        );
+        delBtn->setTag(id);
+        delBtn->setPosition({ 370.f, 16.f });
+        menu->addChild(delBtn);
+
+        content->addChild(cell);
+    }
+
+    if (preserveScroll) {
+        float minY = std::min(0.f, viewH - contentH);
+        content->setPositionY(std::clamp(savedY, minY, 0.f));
     }
     else {
-        m_labelCurrentUseIF = false;
-        if (m_labelIfToggle) m_labelIfToggle->toggle(false);
-
-        m_labelMinWinStr = idStr;
-        m_labelMaxWinStr = idStr;
-        m_labelMinIFStr = "";
-        m_labelMaxIFStr = "";
-
-        if (m_labelMinLbl) m_labelMinLbl->setString("Min Win:");
-        if (m_labelMaxLbl) m_labelMaxLbl->setString("Max Win:");
-        if (m_labelMinInput) m_labelMinInput->setString(idStr);
-        if (m_labelMaxInput) m_labelMaxInput->setString(idStr);
-        if (m_labelTextInput) m_labelTextInput->setString(idStr);
-        if (m_labelAudioInput) m_labelAudioInput->setString("");
-
-        m_labelCurrentColor = { 1.f, 1.f, 1.f, 1.f };
-        if (m_labelColorSprite) {
-            m_labelColorSprite->setColor({ 255, 255, 255 });
-            m_labelColorSprite->setOpacity(255);
-        }
-
-        m_labelCurrentShowInHud = false;
-        if (m_labelHudToggle) m_labelHudToggle->toggle(false);
+        m_labelScrollLayer->moveToTop();
     }
-    m_suppressCallbacks = false;
 }
 
-void SettingsPopup::saveLabelPreset() {
-    std::string idStr = m_labelIdInput ? m_labelIdInput->getString() : "";
-    if (idStr.empty()) return;
+void SettingsPopup::onLabelMoveUp(CCObject* sender) {
+    auto btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender);
+    if (!btn) return;
+    int id = btn->getTag();
 
-    LabelPreset p;
-    try { p.id = std::stoi(idStr); }
-    catch (...) { p.id = 0; }
+    auto ids = getSortedLabelIds();
+    auto it = std::find(ids.begin(), ids.end(), id);
+    if (it == ids.end() || it == ids.begin()) return;
 
-    p.useIF = m_labelCurrentUseIF;
-    p.minWindowStr = m_labelMinWinStr;
-    p.maxWindowStr = m_labelMaxWinStr;
-    p.minIFStr = m_labelMinIFStr;
-    p.maxIFStr = m_labelMaxIFStr;
-    p.text = m_labelTextInput ? m_labelTextInput->getString() : "";
-    p.audioPath = m_labelAudioInput ? m_labelAudioInput->getString() : "";
-    p.color = m_labelCurrentColor;
-    p.showInHud = m_labelCurrentShowInHud;
-    p.updateBounds();
+    int prevId = *(it - 1);
+    std::string curKey = std::to_string(id);
+    std::string prevKey = std::to_string(prevId);
+    if (!g_labelPresets.contains(curKey) || !g_labelPresets.contains(prevKey)) return;
 
-    g_labelPresets[idStr] = p;
+    LabelPreset curPreset = g_labelPresets[curKey];
+    LabelPreset prevPreset = g_labelPresets[prevKey];
+    curPreset.id = prevId;
+    prevPreset.id = id;
+    g_labelPresets[prevKey] = curPreset;
+    g_labelPresets[curKey] = prevPreset;
+
+    saveSettings();
+    triggerHUDRefresh();
+    rebuildLabelList(true);
+}
+
+void SettingsPopup::onLabelMoveDown(CCObject* sender) {
+    auto btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender);
+    if (!btn) return;
+    int id = btn->getTag();
+
+    auto ids = getSortedLabelIds();
+    auto it = std::find(ids.begin(), ids.end(), id);
+    if (it == ids.end() || (it + 1) == ids.end()) return;
+
+    int nextId = *(it + 1);
+    std::string curKey = std::to_string(id);
+    std::string nextKey = std::to_string(nextId);
+    if (!g_labelPresets.contains(curKey) || !g_labelPresets.contains(nextKey)) return;
+
+    LabelPreset curPreset = g_labelPresets[curKey];
+    LabelPreset nextPreset = g_labelPresets[nextKey];
+    curPreset.id = nextId;
+    nextPreset.id = id;
+    g_labelPresets[nextKey] = curPreset;
+    g_labelPresets[curKey] = nextPreset;
+
+    saveSettings();
+    triggerHUDRefresh();
+    rebuildLabelList(true);
+}
+
+void SettingsPopup::onLabelCustomize(CCObject* sender) {
+    auto btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender);
+    if (!btn) return;
+    int id = btn->getTag();
+
+    Ref<SettingsPopup> safeThis = this;
+    if (auto popup = LabelDetailPopup::create(id, [safeThis]() {
+        if (safeThis && safeThis->getParent() && safeThis->m_currentTab == SettingsTab::Labels) {
+            safeThis->rebuildLabelList(true);
+        }
+        })) {
+        popup->showInstant();
+    }
+}
+
+void SettingsPopup::onLabelToggleHud(CCObject* sender) {
+    auto toggle = typeinfo_cast<CCMenuItemToggler*>(sender);
+    if (!toggle) return;
+    std::string idStr = std::to_string(toggle->getTag());
+    if (!g_labelPresets.contains(idStr)) return;
+
+    g_labelPresets[idStr].showInHud = !toggle->isToggled();
     saveSettings();
     triggerHUDRefresh();
 }
 
-void SettingsPopup::onLabelIFToggle(CCObject* sender) {
-    if (auto toggle = typeinfo_cast<CCMenuItemToggler*>(sender)) {
-        if (m_labelCurrentUseIF) {
-            if (m_labelMinInput) m_labelMinIFStr = m_labelMinInput->getString();
-            if (m_labelMaxInput) m_labelMaxIFStr = m_labelMaxInput->getString();
-        }
-        else {
-            if (m_labelMinInput) m_labelMinWinStr = m_labelMinInput->getString();
-            if (m_labelMaxInput) m_labelMaxWinStr = m_labelMaxInput->getString();
-        }
+void SettingsPopup::onLabelDelete(CCObject* sender) {
+    auto btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender);
+    if (!btn) return;
+    std::string idStr = std::to_string(btn->getTag());
+    if (!g_labelPresets.contains(idStr)) return;
 
-        m_labelCurrentUseIF = !toggle->isToggled();
+    g_labelPresets.erase(idStr);
+    reindexLabelPresets();
+    saveSettings();
+    triggerHUDRefresh();
+    rebuildLabelList(true);
+}
 
-        m_suppressCallbacks = true;
-        if (m_labelCurrentUseIF) {
-            if (m_labelMinLbl) m_labelMinLbl->setString("Min I/F:");
-            if (m_labelMaxLbl) m_labelMaxLbl->setString("Max I/F:");
-            if (m_labelMinInput) m_labelMinInput->setString(m_labelMinIFStr.empty() ? "1" : m_labelMinIFStr);
-            if (m_labelMaxInput) m_labelMaxInput->setString(m_labelMaxIFStr.empty() ? "999999" : m_labelMaxIFStr);
+void SettingsPopup::onLabelAdd(CCObject*) {
+    int newId = -1;
+    for (int i = 0; i <= 99; ++i) {
+        if (!g_labelPresets.contains(std::to_string(i))) {
+            newId = i;
+            break;
         }
-        else {
-            if (m_labelMinLbl) m_labelMinLbl->setString("Min Win:");
-            if (m_labelMaxLbl) m_labelMaxLbl->setString("Max Win:");
-            if (m_labelMinInput) m_labelMinInput->setString(m_labelMinWinStr.empty() ? "0" : m_labelMinWinStr);
-            if (m_labelMaxInput) m_labelMaxInput->setString(m_labelMaxWinStr.empty() ? "999999" : m_labelMaxWinStr);
-        }
-        m_suppressCallbacks = false;
-
-        saveLabelPreset();
     }
-}
-
-void SettingsPopup::onLabelHudToggle(CCObject* sender) {
-    if (auto toggle = typeinfo_cast<CCMenuItemToggler*>(sender)) {
-        m_labelCurrentShowInHud = !toggle->isToggled();
-        saveLabelPreset();
+    if (newId < 0) {
+        auto alert = FLAlertLayer::create("Limit Reached", "Maximum of 100 labels reached.", "OK");
+        alert->show(); stopAlertAnimation(alert);
+        return;
     }
-}
 
-void SettingsPopup::onLabelColorBtn(CCObject*) {
-    Ref<SettingsPopup> safeThis = this;
-    auto popup = geode::ColorPickPopup::create({
-        static_cast<GLubyte>(m_labelCurrentColor.r * 255),
-        static_cast<GLubyte>(m_labelCurrentColor.g * 255),
-        static_cast<GLubyte>(m_labelCurrentColor.b * 255),
-        static_cast<GLubyte>(m_labelCurrentColor.a * 255)
-        });
-    popup->setCallback([safeThis](ccColor4B color) {
-        if (!safeThis || !safeThis->getParent() || safeThis->m_currentTab != SettingsTab::Labels) return;
-        safeThis->m_labelCurrentColor = {
-            color.r / 255.f, color.g / 255.f, color.b / 255.f, color.a / 255.f
-        };
-        if (safeThis->m_labelColorSprite) {
-            safeThis->m_labelColorSprite->setColor({ color.r, color.g, color.b });
-            safeThis->m_labelColorSprite->setOpacity(color.a);
-        }
-        safeThis->saveLabelPreset();
-        });
-    popup->show();
-}
+    LabelPreset p;
+    p.id = newId;
+    p.useIF = false;
+    p.minWindowStr = std::to_string(newId);
+    p.maxWindowStr = std::to_string(newId);
+    p.minIFStr = "";
+    p.maxIFStr = "";
+    p.text = std::to_string(newId);
+    p.audioPath = "";
+    p.color = { 1.f, 1.f, 1.f, 1.f };
+    p.showInHud = true;
+    p.updateBounds();
 
-void SettingsPopup::onLabelBrowseAudio(CCObject*) {
-#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
-    Ref<SettingsPopup> safeThis = this;
-    auto popup = MobileAudioPickerPopup::create([safeThis](std::string const& selectedPath) {
-        if (safeThis && safeThis->getParent() &&
-            safeThis->m_currentTab == SettingsTab::Labels && safeThis->m_labelAudioInput) {
-            safeThis->m_labelAudioInput->setString(selectedPath);
-            safeThis->saveLabelPreset();
-        }
-        });
-    if (popup) popup->showInstant();
-#else
-    file::FilePickOptions options;
-    options.filters.push_back({ "Audio Files", { "*.ogg", "*.mp3", "*.wav" } });
-
-    Ref<SettingsPopup> safeThis = this;
-    async::spawn(
-        file::pick(file::PickMode::OpenFile, options),
-        [safeThis](Result<std::optional<asp::fs::Path>> result) {
-            if (!result.isOk()) return;
-            auto opt = result.unwrap();
-            if (!opt.has_value()) return;
-            if (safeThis && safeThis->getParent() &&
-                safeThis->m_currentTab == SettingsTab::Labels && safeThis->m_labelAudioInput) {
-                safeThis->m_labelAudioInput->setString(opt.value().string());
-                safeThis->saveLabelPreset();
-            }
-        }
-    );
-#endif
+    g_labelPresets[std::to_string(newId)] = p;
+    saveSettings();
+    triggerHUDRefresh();
+    rebuildLabelList(true);
 }
 
 void SettingsPopup::onLabelResetAll(CCObject*) {
@@ -879,7 +898,7 @@ void SettingsPopup::onLabelResetAll(CCObject*) {
             saveSettings();
             triggerHUDRefresh();
             if (safeThis && safeThis->getParent() && safeThis->m_currentTab == SettingsTab::Labels) {
-                safeThis->loadLabelPreset();
+                safeThis->rebuildLabelList(false);
             }
             auto ok = FLAlertLayer::create("Success", "All label presets have been cleared.", "OK");
             ok->show(); stopAlertAnimation(ok);

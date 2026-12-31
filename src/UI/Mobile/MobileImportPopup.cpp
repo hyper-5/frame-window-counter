@@ -1,6 +1,6 @@
 #include "MobileImportPopup.hpp"
-#include "../IO/FileIO.hpp"
-#include "../Common.hpp"
+#include "../../IO/FileIO.hpp"
+#include "../../Common.hpp"
 #include <asp/fs/std.hpp>
 #include <algorithm>
 
