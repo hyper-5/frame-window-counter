@@ -48,6 +48,11 @@ class $modify(MyPlayLayer, PlayLayer) {
         int m_noteEndFrame = -1;
         GLubyte m_noteBaseOpacity = 255;
 
+        Ref<CCLabelBMFont> m_timingsLabel = nullptr;
+        int m_timingsStartFrame = -1;
+        int m_timingsEndFrame = -1;
+        GLubyte m_timingsBaseOpacity = 255;
+
         // 实时输入时间轴组件
         Ref<CCNode> m_timelineNode = nullptr;
         Ref<CCDrawNode> m_timelineDraw = nullptr;
@@ -89,6 +94,10 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_noteStartFrame = -1;
         m_fields->m_noteEndFrame = -1;
         m_fields->m_noteBaseOpacity = 255;
+        m_fields->m_timingsLabel = nullptr;
+        m_fields->m_timingsStartFrame = -1;
+        m_fields->m_timingsEndFrame = -1;
+        m_fields->m_timingsBaseOpacity = 255;
 
 #if defined(GEODE_IS_MOBILE)
         m_fields->m_isLevelEnd = false;
@@ -161,6 +170,7 @@ class $modify(MyPlayLayer, PlayLayer) {
             m_fields->m_lastSpawnFrame1P = -1;
             m_fields->m_lastSpawnFrame2P = -1;
             this->clearFrameNote();
+            this->clearFrameTimings();
         }
     }
 
@@ -239,6 +249,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         this->unschedule(schedule_selector(MyPlayLayer::onMyTick));
         this->destroyInputTimeline();
         this->clearFrameNote();
+        this->clearFrameTimings();
         SoundManager::stopAll();
         PlayLayer::onQuit();
     }
@@ -279,6 +290,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_inResetLevel = false;
         SoundManager::stopAll();
         this->clearFrameNote();
+        this->clearFrameTimings();
 
 #if defined(GEODE_IS_MOBILE)
         m_fields->m_isLevelEnd = false; // 复活时重置通关锁
@@ -654,6 +666,105 @@ class $modify(MyPlayLayer, PlayLayer) {
         }
     }
 
+    void layoutTopRightOverlays() {
+        auto winSize = CCDirector::get()->getWinSize();
+        float rightX = winSize.width - 8.f;
+        float topY = winSize.height - 8.f;
+        float maxWidth = winSize.width * 0.45f;
+        float nextY = topY;
+
+        // Timings 在最上方（仅当 Show Timings 开启且当前有 Timings 节点）
+        if (g_showTimings && m_fields->m_timingsLabel) {
+            auto* lbl = m_fields->m_timingsLabel.data();
+            lbl->setScale(g_timingsTextScale);
+            float scaledW = lbl->getScaledContentSize().width;
+            if (scaledW > maxWidth && scaledW > 1e-3f) {
+                lbl->setScale(g_timingsTextScale * (maxWidth / scaledW));
+            }
+            lbl->setPosition({ rightX, topY });
+            nextY = topY - lbl->getScaledContentSize().height - 6.f;
+        }
+
+        // Note 紧跟在 Timings 下方；若未显示 Timings 则直接顶在右上角最上方
+        if (g_showNotes && m_fields->m_noteLabel) {
+            auto* lbl = m_fields->m_noteLabel.data();
+            lbl->setScale(g_noteTextScale);
+            float scaledW = lbl->getScaledContentSize().width;
+            if (scaledW > maxWidth && scaledW > 1e-3f) {
+                lbl->setScale(g_noteTextScale * (maxWidth / scaledW));
+            }
+            lbl->setPosition({ rightX, nextY });
+        }
+    }
+
+    void clearFrameTimings() {
+        if (m_fields->m_timingsLabel) {
+            m_fields->m_timingsLabel->removeFromParent();
+            m_fields->m_timingsLabel = nullptr;
+        }
+        m_fields->m_timingsStartFrame = -1;
+        m_fields->m_timingsEndFrame = -1;
+        m_fields->m_timingsBaseOpacity = 255;
+    }
+
+    void showFrameTimings(double frameWindow, ccColor4F color, int startFrame, int endFrame) {
+        this->clearFrameTimings();
+        if (!g_modEnabled || !g_showTimings) return;
+
+        double fps = g_macroFps > 1e-6 ? g_macroFps : DEFAULT_MACRO_FPS;
+        double msVal = (frameWindow * 1000.0) / fps;
+        std::string line1 = fmt::format("{:.2f} ms", msVal);
+        std::string line2 = (frameWindow > 1e-9)
+            ? fmt::format("{:.2f} Hz", fps / frameWindow)
+            : "-- Hz";
+        std::string text = line1 + "\n" + line2;
+
+        auto lbl = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+        lbl->setID("frame-window-timings"_spr);
+        lbl->setAlignment(kCCTextAlignmentRight);
+        lbl->setAnchorPoint({ 1.f, 1.f });
+        lbl->setColor({
+            static_cast<GLubyte>(std::clamp(color.r, 0.f, 1.f) * 255.f),
+            static_cast<GLubyte>(std::clamp(color.g, 0.f, 1.f) * 255.f),
+            static_cast<GLubyte>(std::clamp(color.b, 0.f, 1.f) * 255.f)
+            });
+
+        GLubyte baseOpacity = static_cast<GLubyte>(std::clamp(color.a, 0.f, 1.f) * 255.f);
+        lbl->setOpacity(baseOpacity);
+
+        if (this->m_uiLayer) this->m_uiLayer->addChild(lbl, 9999);
+        else this->addChild(lbl, 9999);
+
+        m_fields->m_timingsLabel = lbl;
+        m_fields->m_timingsStartFrame = startFrame;
+        m_fields->m_timingsEndFrame = std::max(startFrame + 1, endFrame);
+        m_fields->m_timingsBaseOpacity = baseOpacity;
+
+        this->layoutTopRightOverlays();
+    }
+
+    void updateFrameTimings(int currentFrame) {
+        if (!g_modEnabled || !g_showTimings) {
+            if (m_fields->m_timingsLabel) {
+                this->clearFrameTimings();
+                this->layoutTopRightOverlays();
+            }
+            return;
+        }
+        if (!m_fields->m_timingsLabel) return;
+
+        if (currentFrame < m_fields->m_timingsStartFrame || currentFrame >= m_fields->m_timingsEndFrame) {
+            this->clearFrameTimings();
+            this->layoutTopRightOverlays();
+            return;
+        }
+
+        float span = static_cast<float>(m_fields->m_timingsEndFrame - m_fields->m_timingsStartFrame);
+        float progress = std::clamp(static_cast<float>(currentFrame - m_fields->m_timingsStartFrame) / span, 0.f, 1.f);
+        float alphaFactor = 1.f - std::pow(progress, 1.5f);
+        m_fields->m_timingsLabel->setOpacity(static_cast<GLubyte>(m_fields->m_timingsBaseOpacity * alphaFactor));
+    }
+
     void clearFrameNote() {
         if (m_fields->m_noteLabel) {
             m_fields->m_noteLabel->removeFromParent();
@@ -666,23 +777,14 @@ class $modify(MyPlayLayer, PlayLayer) {
 
     void showFrameNote(const std::string& text, ccColor4F /*color*/, int startFrame, int endFrame) {
         this->clearFrameNote();
-        if (!g_modEnabled || text.empty()) return;
+        if (!g_modEnabled || !g_showNotes || text.empty()) return;
 
-        auto winSize = CCDirector::get()->getWinSize();
         auto lbl = CCLabelBMFont::create("", "bigFont.fnt");
         lbl->setID("frame-window-note"_spr);
         lbl->setAnchorPoint({ 1.f, 1.f });
-        lbl->setPosition({ winSize.width - 8.f, winSize.height - 8.f });
 
         applyRichTextToLabel(lbl, text, kCCTextAlignmentRight);
         lbl->setOpacity(255);
-
-        lbl->setScale(g_hudTextScale);
-        float maxWidth = winSize.width * 0.45f;
-        float scaledW = lbl->getScaledContentSize().width;
-        if (scaledW > maxWidth && scaledW > 1e-3f) {
-            lbl->setScale(g_hudTextScale * (maxWidth / scaledW));
-        }
 
         if (this->m_uiLayer) this->m_uiLayer->addChild(lbl, 9999);
         else this->addChild(lbl, 9999);
@@ -691,10 +793,12 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_noteStartFrame = startFrame;
         m_fields->m_noteEndFrame = std::max(startFrame + 1, endFrame);
         m_fields->m_noteBaseOpacity = 255;
+
+        this->layoutTopRightOverlays();
     }
 
     void updateFrameNote(int currentFrame) {
-        if (!g_modEnabled) {
+        if (!g_modEnabled || !g_showNotes) {
             this->clearFrameNote();
             return;
         }
@@ -707,7 +811,6 @@ class $modify(MyPlayLayer, PlayLayer) {
 
         float span = static_cast<float>(m_fields->m_noteEndFrame - m_fields->m_noteStartFrame);
         float progress = std::clamp(static_cast<float>(currentFrame - m_fields->m_noteStartFrame) / span, 0.f, 1.f);
-        // 缓入淡出：刚出现时保持清晰，随后随距离下一帧越近而平滑淡出至完全透明
         float alphaFactor = 1.f - std::pow(progress, 1.5f);
         m_fields->m_noteLabel->setOpacity(static_cast<GLubyte>(m_fields->m_noteBaseOpacity * alphaFactor));
     }
@@ -728,6 +831,7 @@ class $modify(MyPlayLayer, PlayLayer) {
             m_fields->m_lastSpawnFrame2P = -1;
             SoundManager::stopAll();
             this->clearFrameNote();
+            this->clearFrameTimings();
 
             for (auto& marker : m_fields->m_activeMarkers) {
                 if (marker.node) marker.node->removeFromParent();
@@ -820,8 +924,8 @@ class $modify(MyPlayLayer, PlayLayer) {
                         this->spawnFrameWindowMarker(spawnPos, markerText, markerColor);
                     }
 
-                    // 右上角备注：显示时长等于当前帧到下一个激活帧的差值并慢慢淡出
-                    if (!skipAudio && !action.note.empty()) {
+                    // 右上角 Timings 与 Note：共用当前帧到下一个激活帧的差值并同步淡出
+                    if (!skipAudio && (g_showTimings || (g_showNotes && !action.note.empty()))) {
                         int nextFrame = -1;
                         for (auto nextIt = it + 1; nextIt != g_tickActionsCache.end(); ++nextIt) {
                             if (nextIt->shouldDraw && nextIt->frame > action.frame) {
@@ -833,7 +937,13 @@ class $modify(MyPlayLayer, PlayLayer) {
                             double fps = g_macroFps > 1.0 ? g_macroFps : DEFAULT_MACRO_FPS;
                             nextFrame = action.frame + std::max(1, static_cast<int>(std::round(fps * 2.0)));
                         }
-                        this->showFrameNote(action.note, action.noteColor, action.frame, nextFrame);
+
+                        if (g_showTimings) {
+                            this->showFrameTimings(fw, markerColor, action.frame, nextFrame);
+                        }
+                        if (g_showNotes && !action.note.empty()) {
+                            this->showFrameNote(action.note, action.noteColor, action.frame, nextFrame);
+                        }
                     }
                 }
                 it++;
@@ -854,6 +964,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         }
 
         this->updateFrameNote(currentFrame);
+        this->updateFrameTimings(m_fields->m_currentFrame);
     }
 
     void onMyTick(float dt) {
@@ -862,6 +973,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         this->updateInputTimeline(m_fields->m_currentFrame);
         this->updatePrecisionHUD(m_fields->m_currentFrame);
         this->updateFrameNote(m_fields->m_currentFrame);
+        this->updateFrameTimings(m_fields->m_currentFrame);
 
         if (gm->getPlayLayer() && !gm->getPlayLayer()->m_isPaused) {
             if (this->m_player1 && !this->m_player1->m_isDead) {
@@ -945,18 +1057,9 @@ class $modify(MyPlayLayer, PlayLayer) {
         this->rebuildInputTimeline();
         this->updateInputTimeline(m_fields->m_currentFrame, true);
 
-        if (!g_modEnabled) {
-            this->clearFrameNote();
-        }
-        else if (m_fields->m_noteLabel) {
-            auto winSize = CCDirector::get()->getWinSize();
-            m_fields->m_noteLabel->setScale(g_hudTextScale);
-            float maxWidth = winSize.width * 0.45f;
-            float scaledW = m_fields->m_noteLabel->getScaledContentSize().width;
-            if (scaledW > maxWidth && scaledW > 1e-3f) {
-                m_fields->m_noteLabel->setScale(g_hudTextScale * (maxWidth / scaledW));
-            }
-        }
+        if (!g_modEnabled || !g_showTimings) this->clearFrameTimings();
+        if (!g_modEnabled || !g_showNotes)   this->clearFrameNote();
+        this->layoutTopRightOverlays();
     }
 
     std::string findActionKeyAtFrame(int frame) {

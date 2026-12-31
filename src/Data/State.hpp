@@ -33,6 +33,10 @@ extern float g_hudTextScale;
 extern float g_hudLineSpacing;
 extern float g_precTextScale;
 extern float g_precLineSpacing;
+extern float g_timingsTextScale;
+extern float g_noteTextScale;
+extern bool g_showTimings;
+extern bool g_showNotes;
 
 extern std::atomic<int> g_calcId;
 extern std::atomic<bool> g_isCalculating;

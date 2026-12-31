@@ -31,18 +31,22 @@ double g_kT = DEFAULT_K_T;
 double g_kU = DEFAULT_K_U;
 double g_kC = DEFAULT_K_C;
 
+// 显示设置
 float g_markerCircleScale = DEFAULT_MARKER_CIRCLE_SCALE;
 float g_markerTextScale = DEFAULT_MARKER_TEXT_SCALE;
 float g_hudTextScale = DEFAULT_HUD_TEXT_SCALE;
 float g_hudLineSpacing = DEFAULT_HUD_LINE_SPACING;
 float g_precTextScale = DEFAULT_PREC_TEXT_SCALE;
 float g_precLineSpacing = DEFAULT_PREC_LINE_SPACING;
-
 bool g_showInputTimeline = DEFAULT_SHOW_INPUT_TIMELINE;
 bool g_showHudLabels = DEFAULT_SHOW_HUD_LABELS;
 bool g_autoSaveEnabled = DEFAULT_AUTO_SAVE_ENABLED;
 int g_autoSaveInterval = DEFAULT_AUTO_SAVE_INTERVAL;
 bool g_playAudio = DEFAULT_PLAY_AUDIO;
+float g_timingsTextScale = DEFAULT_TIMINGS_TEXT_SCALE;
+float g_noteTextScale = DEFAULT_NOTE_TEXT_SCALE;
+bool g_showTimings = DEFAULT_SHOW_TIMINGS;
+bool g_showNotes = DEFAULT_SHOW_NOTES;
 
 std::atomic<uint64_t> g_actionsRevision{ 1 };
 
@@ -55,6 +59,10 @@ void saveVisualSettings() {
     Mod::get()->setSavedValue("visual-prec-line-spacing", static_cast<double>(g_precLineSpacing));
     Mod::get()->setSavedValue("visual-show-input-timeline", g_showInputTimeline);
     Mod::get()->setSavedValue("visual-show-hud-labels", g_showHudLabels);
+    Mod::get()->setSavedValue("visual-timings-text-scale", static_cast<double>(g_timingsTextScale));
+    Mod::get()->setSavedValue("visual-note-text-scale", static_cast<double>(g_noteTextScale));
+    Mod::get()->setSavedValue("visual-show-timings", g_showTimings);
+    Mod::get()->setSavedValue("visual-show-notes", g_showNotes);
 }
 
 void resetVisualSettingsToDefault() {
@@ -66,6 +74,10 @@ void resetVisualSettingsToDefault() {
     g_precLineSpacing = DEFAULT_PREC_LINE_SPACING;
     g_showInputTimeline = DEFAULT_SHOW_INPUT_TIMELINE;
     g_showHudLabels = DEFAULT_SHOW_HUD_LABELS;
+    g_timingsTextScale = DEFAULT_TIMINGS_TEXT_SCALE;
+    g_noteTextScale = DEFAULT_NOTE_TEXT_SCALE;
+    g_showTimings = DEFAULT_SHOW_TIMINGS;
+    g_showNotes = DEFAULT_SHOW_NOTES;
     saveVisualSettings();
     triggerVisualRefresh();
 }
@@ -133,6 +145,10 @@ void loadModData() {
     g_autoSaveEnabled = Mod::get()->getSavedValue<bool>("auto-save-enabled", DEFAULT_AUTO_SAVE_ENABLED);
     g_autoSaveInterval = std::max(1, Mod::get()->getSavedValue<int>("auto-save-interval", DEFAULT_AUTO_SAVE_INTERVAL));
     g_playAudio = Mod::get()->getSavedValue<bool>("play-audio", DEFAULT_PLAY_AUDIO);
+    g_timingsTextScale = static_cast<float>(Mod::get()->getSavedValue<double>("visual-timings-text-scale", DEFAULT_TIMINGS_TEXT_SCALE));
+    g_noteTextScale = static_cast<float>(Mod::get()->getSavedValue<double>("visual-note-text-scale", DEFAULT_NOTE_TEXT_SCALE));
+    g_showTimings = Mod::get()->getSavedValue<bool>("visual-show-timings", DEFAULT_SHOW_TIMINGS);
+    g_showNotes = Mod::get()->getSavedValue<bool>("visual-show-notes", DEFAULT_SHOW_NOTES);
 
     for (int i = 0; i <= 99; i++) {
         std::string key = std::to_string(i);

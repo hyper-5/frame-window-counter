@@ -35,6 +35,10 @@ constexpr bool DEFAULT_SHOW_HUD_LABELS = true; // 默认显示左上角计数标
 constexpr bool DEFAULT_AUTO_SAVE_ENABLED = true; // 默认开启自动保存
 constexpr int DEFAULT_AUTO_SAVE_INTERVAL = AUTOSAVETIME; // 默认自动保存间隔 (秒)
 constexpr bool DEFAULT_PLAY_AUDIO = true; // 默认开启音频播放
+constexpr float DEFAULT_TIMINGS_TEXT_SCALE = 0.4f;  // 右上角 Timings 文字缩放
+constexpr float DEFAULT_NOTE_TEXT_SCALE = 0.45f;    // 右上角 Note 文字缩放
+constexpr bool DEFAULT_SHOW_TIMINGS = true;         // 默认开启 Show Timings
+constexpr bool DEFAULT_SHOW_NOTES = true;           // 默认开启 Show Notes
 
 inline void stopAlertAnimation(FLAlertLayer* alert) {
     if (!alert) return;

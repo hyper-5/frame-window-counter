@@ -48,6 +48,13 @@ protected:
 
     CCMenuItemToggler* m_playAudioToggle = nullptr;
 
+    Slider* m_timingsTextSlider = nullptr;
+    geode::TextInput* m_timingsTextInput = nullptr;
+    Slider* m_noteTextSlider = nullptr;
+    geode::TextInput* m_noteTextInput = nullptr;
+    CCMenuItemToggler* m_showTimingsToggle = nullptr;
+    CCMenuItemToggler* m_showNotesToggle = nullptr;
+
     // --- Labels Tab ---
     geode::TextInput* m_labelIdInput = nullptr;
     geode::TextInput* m_labelMinInput = nullptr;
@@ -98,6 +105,8 @@ protected:
     void onToggleHudLabels(cocos2d::CCObject* sender);
     void onToggleAutoSave(cocos2d::CCObject* sender);
     void onTogglePlayAudio(cocos2d::CCObject* sender);
+    void onToggleShowTimings(cocos2d::CCObject* sender);
+    void onToggleShowNotes(cocos2d::CCObject* sender);
 
     // Labels Tab 回调
     void loadLabelPreset();
