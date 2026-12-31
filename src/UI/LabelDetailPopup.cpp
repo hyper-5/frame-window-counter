@@ -1,6 +1,7 @@
 #include "LabelDetailPopup.hpp"
 #include "../Data/State.hpp"
 #include "../Common.hpp"
+#include "../Audio/SoundManager.hpp"
 #if defined(GEODE_IS_MOBILE)
 #include "Mobile/MobileAudioPickerPopup.hpp"
 #endif
@@ -166,15 +167,15 @@ bool LabelDetailPopup::init(int labelId, std::function<void()> onModified) {
         });
     m_mainLayer->addChild(m_textInput, 1);
 
-    // 第四行：Audio Path + Browse
+    // 第四行：Audio Path + 试听按钮 + Browse
     auto audioLbl = geode::Label::create("Audio:", "bigFont.fnt");
     audioLbl->setAnchorPoint({ 1.f, 0.5f });
     audioLbl->setScale(0.35f);
     audioLbl->setPosition({ 100.f, 42.f });
     m_mainLayer->addChild(audioLbl, 1);
 
-    m_audioInput = TextInput::create(205.f, "Audio Path");
-    m_audioInput->setPosition({ 206.f, 42.f });
+    m_audioInput = TextInput::create(175.f, "Audio Path");
+    m_audioInput->setPosition({ 183.f, 42.f });
     m_audioInput->setScale(0.85f);
     m_audioInput->setFilter(kLabelAsciiFilter);
     m_audioInput->setString(p.audioPath);
@@ -183,10 +184,24 @@ bool LabelDetailPopup::init(int labelId, std::function<void()> onModified) {
         });
     m_mainLayer->addChild(m_audioInput, 1);
 
+    auto previewSpr = CCSprite::createWithSpriteFrameName("GJ_playMusicBtn_001.png");
+    previewSpr->setScale(0.58f);
+    auto previewBtn = CCMenuItemSpriteExtra::create(
+        previewSpr,
+        this,
+        menu_selector(LabelDetailPopup::onPreviewAudio)
+    );
+    previewBtn->setPosition({ 276.f, 42.f });
+    menu->addChild(previewBtn);
+
     auto browseSpr = ButtonSprite::create("Browse");
-    browseSpr->setScale(0.58f);
-    auto browseBtn = CCMenuItemSpriteExtra::create(browseSpr, this, menu_selector(LabelDetailPopup::onBrowseAudio));
-    browseBtn->setPosition({ 348.f, 42.f });
+    browseSpr->setScale(0.56f);
+    auto browseBtn = CCMenuItemSpriteExtra::create(
+        browseSpr,
+        this,
+        menu_selector(LabelDetailPopup::onBrowseAudio)
+    );
+    browseBtn->setPosition({ 342.f, 42.f });
     menu->addChild(browseBtn);
 
     return true;
@@ -302,6 +317,15 @@ void LabelDetailPopup::onBrowseAudio(CCObject*) {
         }
     );
 #endif
+}
+
+void LabelDetailPopup::onPreviewAudio(CCObject*) {
+    if (!m_audioInput) return;
+    std::string path = m_audioInput->getString();
+    if (path.empty()) return;
+
+    SoundManager::stopAll();
+    SoundManager::playSound(path, true);
 }
 
 void LabelDetailPopup::showInstant() {

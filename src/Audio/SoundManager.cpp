@@ -17,8 +17,8 @@ bool SoundManager::ensureChannelGroup(FMOD::System* sys) {
     return (res == FMOD_OK && s_sfxGroup != nullptr);
 }
 
-void SoundManager::playSound(const std::string& path) {
-    if (!g_playAudio || path.empty()) return;
+void SoundManager::playSound(const std::string& path, bool forcePlay) {
+    if ((!forcePlay && !g_playAudio) || path.empty()) return;
 
     auto audioEngine = FMODAudioEngine::sharedEngine();
     if (!audioEngine || !audioEngine->m_system) return;

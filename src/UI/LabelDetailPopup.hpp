@@ -36,6 +36,7 @@ protected:
     void onHudToggle(cocos2d::CCObject* sender);
     void onColorBtn(cocos2d::CCObject* sender);
     void onBrowseAudio(cocos2d::CCObject* sender);
+    void onPreviewAudio(cocos2d::CCObject* sender);
 
 public:
     static LabelDetailPopup* create(

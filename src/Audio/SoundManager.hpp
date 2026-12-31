@@ -14,7 +14,7 @@ private:
     static constexpr size_t MAX_ACTIVE_VOICES = 6;
 
 public:
-    static void playSound(const std::string& path);
+    static void playSound(const std::string& path, bool forcePlay = false);
     static void stopAll();
     static void clearCache();
 };
