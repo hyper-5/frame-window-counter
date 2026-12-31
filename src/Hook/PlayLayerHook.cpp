@@ -60,6 +60,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         Ref<geode::Label> m_timelineFrameLabel = nullptr;
         Ref<geode::TextInput> m_timelineWinInput = nullptr;
         Ref<CCMenuItemToggler> m_timelineDrawToggle = nullptr;
+        Ref<CCNode> m_timelineAddNode = nullptr;
         int m_lastTimelineFrame = -999999;
         uint64_t m_lastTimelineRevision = 0;
         std::string m_activeTimelineKey = "";
@@ -1090,6 +1091,7 @@ class $modify(MyPlayLayer, PlayLayer) {
         m_fields->m_timelineInfoNode = nullptr;
         m_fields->m_timelineFrameLabel = nullptr;
         m_fields->m_timelineDrawToggle = nullptr;
+        m_fields->m_timelineAddNode = nullptr;
         m_fields->m_activeTimelineKey.clear();
         m_fields->m_lastTimelineFrame = -999999;
         m_fields->m_lastTimelineRevision = 0;
@@ -1181,6 +1183,26 @@ class $modify(MyPlayLayer, PlayLayer) {
         );
         m_fields->m_timelineDrawToggle->setPosition({ 52.f, -33.f });
         toggleMenu->addChild(m_fields->m_timelineDrawToggle);
+
+        // 未命中输入帧时显示的快捷新增按钮
+        m_fields->m_timelineAddNode = CCNode::create();
+        m_fields->m_timelineAddNode->setPosition({ 0.f, 0.f });
+        m_fields->m_timelineAddNode->setVisible(false);
+        m_fields->m_timelineNode->addChild(m_fields->m_timelineAddNode, 3);
+
+        auto addMenu = CCMenu::create();
+        addMenu->setPosition({ 0.f, 0.f });
+        m_fields->m_timelineAddNode->addChild(addMenu);
+
+        auto addSpr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        addSpr->setScale(0.62f);
+        auto addBtn = CCMenuItemSpriteExtra::create(
+            addSpr,
+            this,
+            menu_selector(MyPlayLayer::onTimelineAddFrame)
+        );
+        addBtn->setPosition({ 0.f, -23.f });
+        addMenu->addChild(addBtn);
     }
 
     void onToggleTimelineDraw(CCObject * sender) {
@@ -1197,6 +1219,36 @@ class $modify(MyPlayLayer, PlayLayer) {
             saveFrames();
             this->recalculateAndRefreshHUD();
             this->updateInputTimeline(m_fields->m_currentFrame, true, false);
+        }
+    }
+
+    void onTimelineAddFrame(CCObject*) {
+        int frame = m_fields->m_currentFrame;
+
+        FrameAction act;
+        act.frame = frame;
+        act.shouldDraw = true;
+        act.frameWindow = 1.0;
+        act.isWindowEmpty = true;
+        act.isPlayer2 = false;
+
+        std::string baseStr = std::to_string(frame) + "_0";
+        int idx = 0;
+        std::string finalKey = baseStr + "_" + std::to_string(idx);
+        while (g_frameActions.contains(finalKey)) {
+            idx++;
+            finalKey = baseStr + "_" + std::to_string(idx);
+        }
+
+        g_frameActions[finalKey] = act;
+        saveFrames();
+        this->recalculateAndRefreshHUD();
+        this->updateInputTimeline(frame, true);
+
+        if (auto scene = CCDirector::sharedDirector()->getRunningScene()) {
+            if (auto popup = typeinfo_cast<FrameActionPopup*>(scene->getChildByID("FrameActionPopup"_spr))) {
+                popup->jumpToFrame(frame);
+            }
         }
     }
 
@@ -1266,6 +1318,7 @@ class $modify(MyPlayLayer, PlayLayer) {
                 m_fields->m_activeTimelineKey = key;
 
                 m_fields->m_timelineInfoNode->setVisible(true);
+                if (m_fields->m_timelineAddNode) m_fields->m_timelineAddNode->setVisible(false);
                 m_fields->m_timelineFrameLabel->setString(fmt::format("Frame: {}", act.frame).c_str());
                 m_fields->m_timelineFrameLabel->setColor(
                     act.isHold ? ccColor3B{ 255, 165, 0 } : ccColor3B{ 255, 255, 255 }
@@ -1294,6 +1347,8 @@ class $modify(MyPlayLayer, PlayLayer) {
                 m_fields->m_timelineWinInput->unfocus();
             }
         }
+
+        if (m_fields->m_timelineAddNode) m_fields->m_timelineAddNode->setVisible(true);
     }
 };
 

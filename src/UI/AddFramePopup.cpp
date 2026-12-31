@@ -42,7 +42,8 @@ void AddFramePopup::onAdd(CCObject*) {
     FrameAction act;
     act.frame = frame;
     act.shouldDraw = true;
-    act.frameWindow = 1;
+    act.frameWindow = 1.0;
+    act.isWindowEmpty = true;
     act.isPlayer2 = false;
 
     std::string baseStr = std::to_string(frame) + "_0";
