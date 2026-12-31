@@ -6,7 +6,7 @@
     "mac": "2.2091",
     "ios": "2.2091"
   },
-  "version": "v1.3.1",
+  "version": "v1.4.0",
   "id": "c0nscious.frame_window",
   "name": "Frame Window Counter",
   "developer": "C0nscious",
@@ -22,5 +22,19 @@
   "links": {
     "homepage": "https://space.bilibili.com/3494358087108748",
     "source": "https://github.com/hyper-5/frame-window-counter"
+  },
+  "settings": {
+    "toggle-mod-popup": {
+      "type": "keybind",
+      "name": "Toggle Mod Menu",
+      "description": "Open or close the Frame Window Editor popups",
+      "default": [ "O" ]
+    },
+    "add-frame-input": {
+      "type": "keybind",
+      "name": "Add Input at Current Frame",
+      "description": "Create a new empty frame window input at the current physics frame",
+      "default": [ "I" ]
+    }
   }
 }

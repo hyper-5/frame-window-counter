@@ -1,12 +1,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCDirector.hpp>
-
-#ifndef GEODE_IS_MOBILE
-#include <Geode/modify/CCKeyboardDispatcher.hpp>
-#endif
-
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/ui/ColorPickPopup.hpp>
+#include <Geode/loader/SettingV3.hpp>
 #include "../Data/State.hpp"
 #include "../Common.hpp"
 #include "../UI/AddFramePopup.hpp"
@@ -18,6 +14,7 @@
 using namespace geode::prelude;
 
 int getCurrentPhysicsFrame();
+void addFrameInputAtCurrentFrame();
 
 static bool isAnyTextInputFocused(CCNode* root) {
     if (!root) return false;
@@ -71,18 +68,22 @@ static void toggleModPopups(CCScene* scene) {
     }
 }
 
-#ifndef GEODE_IS_MOBILE
-class $modify(MyKeyboardDispatcher, CCKeyboardDispatcher) {
-    bool dispatchKeyboardMSG(enumKeyCodes key, bool isKeyDown, bool isKeyRepeat, double time) {
-        if (isKeyDown && !isKeyRepeat && key == KEY_O) {
-            if (auto scene = CCDirector::sharedDirector()->getRunningScene()) {
-                toggleModPopups(scene);
-            }
+$on_game(Loaded) {
+    listenForKeybindSettingPresses("toggle-mod-popup", [](Keybind const&, bool down, bool repeat, double) {
+        if (!down || repeat) return;
+        if (auto scene = CCDirector::sharedDirector()->getRunningScene()) {
+            toggleModPopups(scene);
         }
-        return CCKeyboardDispatcher::dispatchKeyboardMSG(key, isKeyDown, isKeyRepeat, time);
-    }
-};
-#endif
+        });
+
+    listenForKeybindSettingPresses("add-frame-input", [](Keybind const&, bool down, bool repeat, double) {
+        if (!down || repeat) return;
+        auto scene = CCDirector::sharedDirector()->getRunningScene();
+        if (!scene || typeinfo_cast<CCTransitionScene*>(scene)) return;
+        if (isAnyTextInputFocused(scene)) return;
+        addFrameInputAtCurrentFrame();
+        });
+}
 
 class $modify(MyDirector, CCDirector) {
     void drawScene() {

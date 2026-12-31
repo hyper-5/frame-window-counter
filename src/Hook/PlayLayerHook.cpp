@@ -1225,6 +1225,8 @@ class $modify(MyPlayLayer, PlayLayer) {
     void onTimelineAddFrame(CCObject*) {
         int frame = m_fields->m_currentFrame;
 
+        if (!this->findActionKeyAtFrame(frame).empty()) return;
+
         FrameAction act;
         act.frame = frame;
         act.shouldDraw = true;
@@ -1381,4 +1383,11 @@ int getCurrentPhysicsFrame() {
         return static_cast<MyPlayLayer*>(pl)->m_fields->m_currentFrame;
     }
     return 0;
+}
+
+void addFrameInputAtCurrentFrame() {
+    if (!g_modEnabled) return;
+    if (auto pl = PlayLayer::get()) {
+        static_cast<MyPlayLayer*>(pl)->onTimelineAddFrame(nullptr);
+    }
 }
