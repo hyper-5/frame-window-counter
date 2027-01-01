@@ -74,16 +74,17 @@ bool FrameCustomPopup::init(std::string const& actionKey, std::function<void()> 
     nameLbl->setPosition({ 30.f, 172.f });
     m_mainLayer->addChild(nameLbl, 1);
 
-    std::string defaultPlaceholder = fmt::format("Default: {}", makeDefaultFrameName(act));
+    std::string defaultName = makeDefaultFrameName(act);
+    std::string defaultPlaceholder = fmt::format("Default: {}", defaultName);
     m_nameInput = TextInput::create(308.f, defaultPlaceholder);
     m_nameInput->setPosition({ centerX, 152.f });
     m_nameInput->setScale(0.9f);
     m_nameInput->setFilter(kAsciiFilter);
-    m_nameInput->setString(act.customName);
-    m_nameInput->setCallback([this](std::string const& text) {
+    m_nameInput->setString(act.customName.empty() ? defaultName : act.customName);
+    m_nameInput->setCallback([this, defaultName](std::string const& text) {
         if (m_suppressCallbacks) return;
         if (auto it = g_frameActions.find(m_actionKey); it != g_frameActions.end()) {
-            it->second.customName = text;
+            it->second.customName = (text.empty() || text == defaultName) ? "" : text;
             updateTickCache();
             if (m_onModified) m_onModified();
         }
