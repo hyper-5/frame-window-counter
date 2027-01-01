@@ -26,6 +26,8 @@ protected:
     std::vector<StyledChar> m_styledNote;
     bool m_suppressCallbacks = false;
     geode::Ref<geode::Label> m_textLabel = nullptr;
+    float m_lastOverlayMaxWidth = -1.f;
+    cocos2d::CCTextAlignment m_lastOverlayAlign = cocos2d::kCCTextAlignmentLeft;
 
     bool init(std::string const& actionKey, std::function<void()> onModified);
     std::string serializeStyledNote() const;

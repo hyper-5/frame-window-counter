@@ -691,9 +691,6 @@ class $modify(MyPlayLayer, PlayLayer) {
             auto* lbl = m_fields->m_noteLabel.data();
             lbl->setScale(g_noteTextScale);
             float scaledW = lbl->getScaledContentSize().width;
-            if (scaledW > maxWidth && scaledW > 1e-3f) {
-                lbl->setScale(g_noteTextScale * (maxWidth / scaledW));
-            }
             lbl->setPosition({ rightX, nextY });
         }
     }

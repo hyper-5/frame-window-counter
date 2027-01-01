@@ -99,6 +99,7 @@ bool FrameCustomPopup::init(std::string const& actionKey, std::function<void()> 
 
     m_noteInput = TextInput::create(308.f, "Note displayed at top-right");
     m_noteInput->setMultiline(true);
+    m_noteInput->setWrap(false);
     m_noteInput->setContentSize({ 308.f, 52.f });
     m_noteInput->setPosition({ centerX, 95.f });
     m_noteInput->setScale(0.9f);
@@ -318,23 +319,34 @@ void FrameCustomPopup::syncNoteInputColors() {
 
     if (!m_noteOverlay) {
         m_noteOverlay = CCLabelBMFont::create("", "bigFont.fnt");
-        m_noteOverlay->setAnchorPoint({ 0.5f, 0.5f });
         targetParent->addChild(m_noteOverlay, m_textLabel->getZOrder());
         m_noteOverlayDirty = true;
     }
     m_noteOverlay->setVisible(true);
 
-    if (m_noteOverlayDirty) {
-        m_noteOverlayDirty = false;
-        applyRichTextToLabel(m_noteOverlay, serializeStyledNote(), kCCTextAlignmentCenter);
+    float maxW = m_textLabel->getMaxWidth();
+    CCTextAlignment align = kCCTextAlignmentLeft;
+    switch (m_textLabel->getAlignment()) {
+    case geode::Label::Alignment::Center: align = kCCTextAlignmentCenter; break;
+    case geode::Label::Alignment::Right:  align = kCCTextAlignmentRight;  break;
+    default:                              align = kCCTextAlignmentLeft;   break;
     }
 
-    auto rawSize = m_noteOverlay->getContentSize();
-    if (rawSize.width > 1e-3f && rawSize.height > 1e-3f && bbox.size.width > 1e-3f && bbox.size.height > 1e-3f) {
-        float scale = std::min(bbox.size.width / rawSize.width, bbox.size.height / rawSize.height);
-        m_noteOverlay->setScale(scale);
-        m_noteOverlay->setPosition({ bbox.getMidX(), bbox.getMidY() });
+    if (m_noteOverlayDirty ||
+        std::abs(maxW - m_lastOverlayMaxWidth) > 0.01f ||
+        align != m_lastOverlayAlign) {
+        m_noteOverlayDirty = false;
+        m_lastOverlayMaxWidth = maxW;
+        m_lastOverlayAlign = align;
+
+        m_noteOverlay->setWidth(maxW);
+        applyRichTextToLabel(m_noteOverlay, serializeStyledNote(), align);
     }
+
+    m_noteOverlay->setAnchorPoint(m_textLabel->getAnchorPoint());
+    m_noteOverlay->setPosition(m_textLabel->getPosition());
+    m_noteOverlay->setScaleX(m_textLabel->getScaleX());
+    m_noteOverlay->setScaleY(m_textLabel->getScaleY());
 }
 
 void FrameCustomPopup::visit() {
