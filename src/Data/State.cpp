@@ -1,6 +1,7 @@
 #include "State.hpp"
 #include "../Common.hpp"
 #include "../Math/Calculator.hpp"
+#include "../IO/Parsers/FwcParser.hpp"
 #include <Geode/utils/async.hpp>
 #include <asp/fs/fs.hpp>
 #include <fstream>
@@ -291,43 +292,10 @@ void doAutoSave(GJGameLevel* level) {
                 return;
             }
 
-            f.write("FWC4", 4);
-            double fps = g_macroFps;
-            f.write(reinterpret_cast<const char*>(&fps), sizeof(double));
-            uint32_t count = static_cast<uint32_t>(exportList.size());
-            f.write(reinterpret_cast<const char*>(&count), sizeof(uint32_t));
+            FwcParser::writeStream(f, exportList, fps);
 
-            for (const auto& act : exportList) {
-                int32_t frame = act.frame;
-                double frameWindow = act.frameWindow;
-                uint8_t flags = (act.shouldDraw ? 1 : 0)
-                    | (act.isPlayer2 ? 2 : 0)
-                    | (act.isHold ? 4 : 0)
-                    | (act.isWindowEmpty ? 8 : 0)
-                    | (!act.customName.empty() ? 16 : 0)
-                    | (!act.note.empty() ? 32 : 0);
-                int32_t ifCount = act.ifCount;
-                int32_t button = act.button;
-
-                f.write(reinterpret_cast<const char*>(&frame), sizeof(int32_t));
-                f.write(reinterpret_cast<const char*>(&frameWindow), sizeof(double));
-                f.write(reinterpret_cast<const char*>(&flags), sizeof(uint8_t));
-                f.write(reinterpret_cast<const char*>(&ifCount), sizeof(int32_t));
-                f.write(reinterpret_cast<const char*>(&button), sizeof(int32_t));
-                f.write(reinterpret_cast<const char*>(&act.frameOffset), sizeof(double));
-
-                if (!act.customName.empty()) {
-                    uint32_t nameLen = static_cast<uint32_t>(act.customName.size());
-                    f.write(reinterpret_cast<const char*>(&nameLen), sizeof(uint32_t));
-                    f.write(act.customName.data(), nameLen);
-                }
-                if (!act.note.empty()) {
-                    uint32_t noteLen = static_cast<uint32_t>(act.note.size());
-                    f.write(reinterpret_cast<const char*>(&noteLen), sizeof(uint32_t));
-                    f.write(act.note.data(), noteLen);
-                }
-            }
             f.close();
+
             geode::Loader::get()->queueInMainThread([]() {
                 geode::Notification::create("Auto-saved FWC", geode::NotificationIcon::Success)->show();
                 });

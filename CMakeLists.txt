@@ -81,7 +81,31 @@ CPMAddPackage(
     OPTIONS "BUILD_TESTING OFF"
 )
 
+# --- 依赖 C: Zstandard (zstd) 用于 Echo v7/v8 解压 ---
+CPMAddPackage(
+    NAME zstd
+    GITHUB_REPOSITORY facebook/zstd
+    GIT_TAG v1.6.0
+    SOURCE_SUBDIR build/cmake
+    EXCLUDE_FROM_ALL YES
+    OPTIONS
+        "ZSTD_BUILD_PROGRAMS OFF"
+        "ZSTD_BUILD_SHARED OFF"
+        "ZSTD_BUILD_STATIC ON"
+        "ZSTD_BUILD_TESTS OFF"
+        "ZSTD_BUILD_CONTRIB OFF"
+        "ZSTD_MULTITHREAD_SUPPORT OFF"
+        "ZSTD_LEGACY_SUPPORT OFF"
+        "ZSTD_BUILD_COMPRESSION OFF"
+        "ZSTD_BUILD_DICTBUILDER OFF"
+        "ZSTD_BUILD_DEPRECATED OFF"
+)
+if(TARGET libzstd_static)
+    set_target_properties(libzstd_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${zstd_SOURCE_DIR}/lib)
+endif()
+
 # ==========================================
 # 6. 链接库
 # ==========================================
-target_link_libraries(${PROJECT_NAME} libGDR GDRconverter)
+target_link_libraries(${PROJECT_NAME} libGDR GDRconverter libzstd_static)
