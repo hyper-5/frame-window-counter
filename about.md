@@ -7,15 +7,17 @@ A utility mod for Geometry Dash designed to track frame windows, spawn custom vi
 ## Features
 
 * **Custom Markers & HUD:** Display custom text, colors, and audio effects on specific frames, with a live HUD counter for configured frame window ranges.
-* **Macro Integration:** Import `.fwc`, `.gdr`, `.gdr2`, `.json` (NaNDL), or `.slc` (Silicate) macro files. Export setups as `.fwc` or NaNDL `.json`.
+* **Macro Integration:** Import `.fwc`, `.json` (NaNDL / Echo), `.gdr`, `.gdr2`, `.slc` (Silicate), `.cml` (xdBot), `.echo` (Echo v3–v8 & legacy), `.tcm` (tcBot), and `.re4` (ReplayEngine 4) macro files. Export setups as `.fwc` or NaNDL `.json`.
 
 ---
 
 ## How to Use
 
-### 1. Accessing the Menu
+### 1. Accessing the Menu & Hotkeys
 * Click the time icon button on the right side of the Pause Menu.
-* **Windows Hotkey:** Press **`O`** on your keyboard to quickly toggle the editor anywhere.
+* **Windows Hotkeys:**
+  * Press **`O`** anywhere to toggle the editor.
+  * Press **`I`** in-level to create an input on the current frame.
 
 ### 2. Label & Window Settings
 1. Open **Labels** or **Windows** settings from the bottom menu of the editor.
@@ -23,10 +25,10 @@ A utility mod for Geometry Dash designed to track frame windows, spawn custom vi
 3. Check **Show in HUD** to display a live counter on the top-left of your screen during gameplay.
 
 ### 3. Frame Editor & Macros
-1. Click **Import** to load a macro file (`.fwc`, `.gdr`, `.gdr2`, `.json`, `.slc`).
+1. Click **Import** to load a supported macro file (`.fwc`, `.json`, `.gdr`, `.gdr2`, `.slc`, `.cml`, `.echo`, `.tcm`, `.re4`).
 2. Adjust individual frame windows or toggle **1P/2P** modes without disturbing list order.
 3. Toggle individual frames or use **Activate All** / **Inactivate All** for bulk edits.
-4. Click **Export** to save your setups.
+4. Click **Export** to save your setups as `.fwc` or NaNDL `.json`.
 
 ### 4. Precision Display (L*)
 1. Click the **Options** icon in the top-right of the Frame Editor to open Precision Display settings.
@@ -42,4 +44,5 @@ A utility mod for Geometry Dash designed to track frame windows, spawn custom vi
 ---
 
 ## Notes
+* Macro importing and exporting run asynchronously in the background.
 * Automatic background backups are periodically created in your Geode `Autosaves` directory.
